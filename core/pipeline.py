@@ -26,7 +26,7 @@ class Pipeline:
         print(f"Retrieving context for prompt: {prompt}")
         context = self.retriever.retrieve(prompt)
         print(f"Retrieved context length: {len(context)}")
-        
+
         print("Generating code...")
         code = self.model.generate(prompt=prompt, context=context)
         return code
@@ -48,17 +48,17 @@ class Pipeline:
         for task in tasks:
             task_id = task.get('id', 'unknown')
             prompt = task.get('prompt', '')
-            
+
             print(f"Evaluating task {task_id}...")
-            
+
             context = ""
             if use_rag:
                 context = self.retriever.retrieve(prompt)
-                
+
             code = self.model.generate(prompt=prompt, context=context)
-            
-            test_result = self.tester.test(code, task_id)
-            
+
+            test_result = self.tester.test(prompt, code, task_id)
+
             results.append({
                 'task_id': task_id,
                 'prompt': prompt,

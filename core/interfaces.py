@@ -46,9 +46,10 @@ class TestingFramework(ABC):
     Interface for compiling, executing, and evaluating the generated code.
     """
     @abstractmethod
-    def test(self, code: str, problem_id: str) -> Dict[str, Any]:
+    def test(self, prompt: str, code: str, problem_id: str) -> Dict[str, Any]:
         """
         Execute the code against the given problem's test cases.
+        :param prompt: The original task prompt.
         :param code: The generated source code.
         :param problem_id: The ID of the problem to test against.
         :return: A dictionary containing the test results (e.g., {'passed': True, 'error': None}).
