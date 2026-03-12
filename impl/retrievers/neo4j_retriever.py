@@ -4,6 +4,10 @@ class Neo4jRetriever(Retriever):
     """
     A concrete implementation of Retriever that connects to a Neo4j Knowledge Graph.
     Uses RAG to find relevant papers, algorithms, or snippets for the given prompt.
+    
+    Note: Users will share local Neo4j constructed graphs to avoid node limits.
+    Exported JSON files should be placed in `data/knowledge_graph/` and can be loaded 
+    or synced into the local instance.
     """
     def __init__(self, uri: str = "bolt://localhost:7687", user: str = "neo4j", password: str = "password"):
         self.uri = uri
