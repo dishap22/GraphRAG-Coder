@@ -28,7 +28,7 @@ To run the benchmarks, you need to clone the ParEval repository into the `data/`
 ```bash
 mkdir -p data
 cd data
-git clone https://github.com/00Theway/ParEval.git
+git clone https://github.com/parallelcodefoundry/ParEval.git
 cd ..
 ```
 *Note: The system looks for the graph algorithm dataset specifically at `data/ParEval/prompts/raw/graph`.*
