@@ -5,7 +5,7 @@ import json
 from core.pipeline import Pipeline
 from impl.models.hpc_coder import HPCCoder
 from impl.retrievers.neo4j_retriever import Neo4jRetriever
-from impl.benchmarks.pareval import ParEvalAdapter
+from impl.benchmarks.adapters.pareval import ParEvalAdapter
 from impl.testers.openmp_tester import OpenMPTester
 
 def get_model(model_name: str):

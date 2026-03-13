@@ -55,3 +55,17 @@ class TestingFramework(ABC):
         :return: A dictionary containing the test results (e.g., {'passed': True, 'error': None}).
         """
         pass
+
+class Benchmark(ABC):
+    """
+    Interface for evaluating generated code on a set of benchmark problems.
+    """
+    @abstractmethod
+    def evaluate(self, model: "GenerationModel", testing_framework: "TestingFramework") -> Dict[str, Any]:
+        """
+        Evaluate a generation model using a specific testing framework.
+        :param model: The code generation model to evaluate.
+        :param testing_framework: The testing framework used to compile and test the generated code.
+        :return: A dictionary containing evaluation metrics.
+        """
+        pass
