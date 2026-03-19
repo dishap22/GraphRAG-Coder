@@ -24,10 +24,9 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     print("--- GraphRAG-Coder Interactive Mode ---")
     # Initialize components
     model = get_model(model_name)
-    retriever = Neo4jRetriever()
 
     # Create pipeline
-    pipeline = Pipeline(model=model, retriever=retriever)
+    pipeline = Pipeline(model=model)
 
     # Execute
     code = pipeline.run_interactive(prompt)
@@ -45,7 +44,10 @@ def run_eval(use_rag: bool = True, model_name: str = "hpc-coder"):
     print(f"--- GraphRAG-Coder {mode_name} Mode ---")
     # Initialize components
     model = get_model(model_name)
-    retriever = Neo4jRetriever()
+    if  use_rag:
+        retriever = Neo4jRetriever()
+    else:
+        retriever = None
     tester = OpenMPTester()
     benchmark = ParEvalAdapter()
 

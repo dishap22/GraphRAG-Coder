@@ -16,14 +16,12 @@ class Neo4jRetriever(Retriever):
         # Placeholder for neo4j driver initialization
         print(f"Initialized Neo4jRetriever connecting to {self.uri}")
 
-    def retrieve(self, query: str) -> str:
-        """
-        Queries the knowledge graph for context.
-        """
         # In a real implementation:
-        # 1. Embed query or extract entities.
-        # 2. Query Neo4j (Cypher or vector search).
+        # 1. Recieve processed_query (e.g. Cypher from a model or list of keywords).
+        # 2. Execute query against Neo4j.
         # 3. Format results into a context string.
+        
+        print(f"Neo4jRetriever: querying for '{query}'")
         
         # Stub response
         return "Relevant snippet: OpenMP requires #pragma omp parallel for syntax for loop parallelization."

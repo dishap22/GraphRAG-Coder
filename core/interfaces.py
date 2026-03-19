@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 class GenerationModel(ABC):
     """
@@ -12,6 +12,19 @@ class GenerationModel(ABC):
         :param prompt: The original task prompt.
         :param context: The context retrieved from the knowledge graph.
         :return: The generated code.
+        """
+        pass
+
+class RetrievalModel(ABC):
+    """
+    Interface for models that process queries before retrieval (e.g., query expansion, Cypher generation).
+    """
+    @abstractmethod
+    def process_query(self, query: str) -> str:
+        """
+        Process the user query into a format suitable for the retriever.
+        :param query: The raw user prompt or query.
+        :return: A processed query string (e.g., Cypher or keyword-rich query).
         """
         pass
 
@@ -61,11 +74,17 @@ class Benchmark(ABC):
     Interface for evaluating generated code on a set of benchmark problems.
     """
     @abstractmethod
-    def evaluate(self, model: "GenerationModel", testing_framework: "TestingFramework") -> Dict[str, Any]:
+    def evaluate(
+        self,
+        model: "GenerationModel",
+        testing_framework: "TestingFramework",
+        retrieval_model: Optional["RetrievalModel"] = None
+    ) -> Dict[str, Any]:
         """
-        Evaluate a generation model using a specific testing framework.
+        Evaluate a generation model using a specific testing framework and optional retrieval model.
         :param model: The code generation model to evaluate.
         :param testing_framework: The testing framework used to compile and test the generated code.
+        :param retrieval_model: Optional model to process queries before retrieval.
         :return: A dictionary containing evaluation metrics.
         """
         pass

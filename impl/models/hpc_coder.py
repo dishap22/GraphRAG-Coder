@@ -1,5 +1,6 @@
 from core.interfaces import GenerationModel
 import torch
+from typing import Optional
 from transformers import pipeline
 
 class HPCCoder(GenerationModel):
@@ -27,7 +28,7 @@ class HPCCoder(GenerationModel):
             print(f"Warning: Failed to load the model. Ensure transformers and torch are installed properly. Error: {e}")
             self.generator = None
 
-    def generate(self, prompt: str, context: str) -> str:
+    def generate(self, prompt: str, context: Optional[str] = None) -> str:
         """
         Generate code using the HPC-coder model and the instruct template.
         """
@@ -70,18 +71,28 @@ class HPCCoder(GenerationModel):
         )
 
         generated_code = response[0]['generated_text'].strip()
-
-        # if "```" in generated_code:
-        #     parts = generated_code.split("```")
-        #     for i in range(len(parts)):
-        #         if "cpp" in parts[i]:
-        #             generated_code = parts[i+1]
-        #             break
-        #     else:
-        #         if len(parts) > 1:
-        #             generated_code = parts[1]
-        # elif "#include" in generated_code:
-        #     generated_code = generated_code[generated_code.index("#include"):]
-
-        generated_code = generated_code.replace("cpp", "").replace("Ġ", " ").replace("Ċ", "\n").strip()
+        generated_code = generated_code.replace("Ġ", " ").replace("Ċ", "\n").strip()
+        generated_code = self._extract_code_block(generated_code)
         return generated_code
+
+    def _extract_code_block(self, text: str) -> str:
+        """
+        Extract code from fenced code blocks (```cpp ... ``` or ``` ... ```).
+        Falls back gracefully if no fenced block is found.
+        """
+        import re
+
+        pattern = r"```(?:cpp|c\+\+|c)?\s*\n(.*?)```"
+        match = re.search(pattern, text, re.DOTALL | re.IGNORECASE)
+        if match:
+            return match.group(1).strip()
+
+
+        if "```" in text:
+            after_fence = text.split("```", 1)[1]
+            lines = after_fence.splitlines()
+            if lines and lines[0].strip().lower() in ("cpp", "c++", "c", ""):
+                lines = lines[1:]
+            return "\n".join(lines).strip()
+
+        return text

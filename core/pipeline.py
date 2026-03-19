@@ -1,5 +1,5 @@
 from typing import Optional, Dict, Any, List
-from .interfaces import GenerationModel, Retriever, BenchmarkAdapter, TestingFramework
+from .interfaces import GenerationModel, Retriever, BenchmarkAdapter, TestingFramework, RetrievalModel
 
 class Pipeline:
     """
@@ -12,23 +12,22 @@ class Pipeline:
     def __init__(
         self,
         model: GenerationModel,
-        retriever: Retriever,
-        tester: Optional[TestingFramework] = None
+        retriever: Optional[Retriever] = None,
+        tester: Optional[TestingFramework] = None,
+        retrieval_model: Optional[RetrievalModel] = None
     ):
         self.model = model
         self.retriever = retriever
         self.tester = tester
+        self.retrieval_model = retrieval_model
 
     def run_interactive(self, prompt: str) -> str:
         """
         Runs the pipeline in interactive mode for a single prompt.
         """
-        print(f"Retrieving context for prompt: {prompt}")
-        context = self.retriever.retrieve(prompt)
-        print(f"Retrieved context length: {len(context)}")
 
         print("Generating code...")
-        code = self.model.generate(prompt=prompt, context=context)
+        code = self.model.generate(prompt=prompt)
         return code
 
     def run_eval(self, benchmark: BenchmarkAdapter, use_rag: bool = True) -> List[Dict[str, Any]]:
@@ -53,7 +52,10 @@ class Pipeline:
 
             context = ""
             if use_rag:
-                context = self.retriever.retrieve(prompt)
+                processed_query = prompt
+                if self.retrieval_model:
+                    processed_query = self.retrieval_model.process_query(prompt)
+                context = self.retriever.retrieve(processed_query)
 
             code = self.model.generate(prompt=prompt, context=context)
 
