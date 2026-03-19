@@ -34,15 +34,23 @@ class HPCCoder(GenerationModel):
         if not self.generator:
             return "// Error: Model not loaded properly."
 
-        # Combine context and prompt if context is provided
-        task_instruction = prompt
+        task_instruction = (
+            f"{prompt}\n\n"
+            "STRICT REQUIREMENTS:\n"
+            "- Output ONLY C/C++ code\n"
+            "- DO NOT include explanations\n"
+            "- DO NOT include markdown (no ```)\n"
+            "- Start directly with #include\n"
+            "- Code must be complete and compilable\n"
+            "- Use OpenMP correctly\n"
+        )
+
         if context:
-            task_instruction = f"Context Information:\n{context}\n\nTask:\n{prompt}"
+            task_instruction += f"\n\nAdditional context:\n{context}"
 
         # Format using the required instruct template
         formatted_prompt = (
-            "Below is an instruction that describes a task. Write a response that appropriately "
-            "completes the request.\n\n"
+            "Below is an instruction that describes a task. Write a response that completes the request.\n\n"
             "### Instruction:\n"
             f"{task_instruction}\n\n"
             "### Response:\n"
@@ -52,12 +60,28 @@ class HPCCoder(GenerationModel):
         # These generation parameters could be made configurable later
         response = self.generator(
             formatted_prompt,
-            max_new_tokens=512,
-            temperature=0.7,
+            max_new_tokens=1024,
+            max_length=None,
+            temperature=0.3,
             top_p=0.95,
             do_sample=True,
-            return_full_text=False
+            return_full_text=False,
+            clean_up_tokenization_spaces=True
         )
 
         generated_code = response[0]['generated_text'].strip()
+
+        # if "```" in generated_code:
+        #     parts = generated_code.split("```")
+        #     for i in range(len(parts)):
+        #         if "cpp" in parts[i]:
+        #             generated_code = parts[i+1]
+        #             break
+        #     else:
+        #         if len(parts) > 1:
+        #             generated_code = parts[1]
+        # elif "#include" in generated_code:
+        #     generated_code = generated_code[generated_code.index("#include"):]
+
+        generated_code = generated_code.replace("cpp", "").replace("Ġ", " ").replace("Ċ", "\n").strip()
         return generated_code
