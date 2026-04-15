@@ -25,11 +25,17 @@ class Pipeline:
         """
         Runs the pipeline in interactive mode for a single prompt.
         """
-
+        context = ""
+        if self.retriever:
+            print("Retrieving context from Knowledge Graph...")
+            processed_query = prompt
+            if self.retrieval_model:
+                processed_query = self.retrieval_model.process_query(prompt)
+            context = self.retriever.retrieve(processed_query)
+        
         print("Generating code...")
-        code = self.model.generate(prompt=prompt)
+        code = self.model.generate(prompt=prompt, context=context if context else None)
         return code
-
     def run_eval(self, benchmark: BenchmarkAdapter, use_rag: bool = True) -> List[Dict[str, Any]]:
         """
         Runs the pipeline over a benchmark dataset for evaluation.

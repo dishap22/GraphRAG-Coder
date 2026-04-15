@@ -24,9 +24,10 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     print("--- GraphRAG-Coder Interactive Mode ---")
     # Initialize components
     model = get_model(model_name)
+    retriever = Neo4jRetriever()
 
     # Create pipeline
-    pipeline = Pipeline(model=model)
+    pipeline = Pipeline(model=model, retriever=retriever)
 
     # Execute
     code = pipeline.run_interactive(prompt)
