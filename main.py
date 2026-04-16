@@ -25,9 +25,10 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     # Initialize components
     model = get_model(model_name)
     retriever = Neo4jRetriever()
+    tester = OpenMPTester(compiler="g++")
 
     # Create pipeline
-    pipeline = Pipeline(model=model, retriever=retriever)
+    pipeline = Pipeline(model=model, retriever=retriever, tester=tester)
 
     # Execute
     code = pipeline.run_interactive(prompt)
@@ -35,6 +36,11 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     print("\n--- Generated Code ---")
     print(code)
     print("----------------------")
+    
+    print("\n--- Testing Generated Code ---")
+    test_result = tester.test(prompt, code, problem_id="interactive")
+    print(json.dumps(test_result, indent=2))
+    print("------------------------------")
 
 
 def run_eval(use_rag: bool = True, model_name: str = "hpc-coder"):
