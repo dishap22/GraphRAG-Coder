@@ -30,17 +30,44 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     # Create pipeline
     pipeline = Pipeline(model=model, retriever=retriever, tester=tester)
 
-    # Execute
-    code = pipeline.run_interactive(prompt)
+    max_attempts = 5
+    current_prompt = prompt
+    for attempt in range(max_attempts):
+        print(f"\n--- Attempt {attempt + 1}/{max_attempts} ---")
+        # Execute
+        code = pipeline.run_interactive(current_prompt)
 
-    print("\n--- Generated Code ---")
-    print(code)
-    print("----------------------")
-    
-    print("\n--- Testing Generated Code ---")
-    test_result = tester.test(prompt, code, problem_id="interactive")
-    print(json.dumps(test_result, indent=2))
-    print("------------------------------")
+        print("\n--- Generated Code ---")
+        print(code)
+        print("----------------------")
+        
+        print("\n--- Testing Generated Code ---")
+        test_result = tester.test(current_prompt, code, problem_id="interactive")
+        print(json.dumps(test_result, indent=2))
+        print("------------------------------")
+        
+        if not test_result.get("compilation_error", True):
+            print("\nCompilation successful.")
+            
+            # Calculate GigaFLOPS
+            exec_time = test_result.get("execution_time", 0.0)
+            if exec_time > 0:
+                print(f"Execution time: {exec_time:.6f} seconds")
+                try:
+                    ops_input = input("Enter the estimated number of floating-point operations (or press Enter to skip): ")
+                    if ops_input.strip():
+                        ops = float(ops_input)
+                        gflops = ops / (exec_time * 1e9)
+                        print(f"Estimated Performance: {gflops:.6f} GigaFLOPS")
+                except ValueError:
+                    print("Invalid input for operations. Skipping GigaFLOPS calculation.")
+            else:
+                print("Execution time was zero or unavailable. Skipping GigaFLOPS calculation.")
+            break
+        else:
+            print("\nCompilation failed. Adjusting prompt and retrying...")
+            error_msg = test_result.get("error", "Unknown compilation error, possibly incomplete code.")
+            current_prompt = prompt + f"\n\nPrevious attempt failed to compile. The compiler output was:\n{error_msg}\n\nPlease fix the compilation errors. Ensure the code is a complete, compilable C++ program with all required headers."
 
 
 def run_eval(use_rag: bool = True, model_name: str = "hpc-coder"):
