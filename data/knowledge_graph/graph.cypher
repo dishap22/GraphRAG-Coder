@@ -23,14 +23,6 @@ UNWIND [{_id:13, properties:{complexity:"O(V + E)", name:"Breadth-First Search",
 CREATE (n:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row._id}) SET n += row.properties SET n:Algorithm;
 UNWIND [{_id:7, properties:{name:"VertexSubset", callback_signature:"N/A", description:"Represents a subset of vertices, e.g. the frontier in BFS. Stored in sparse or dense format depending on size.", parameters:"Set of vertex IDs or boolean array over all vertices"}}, {_id:8, properties:{name:"EDGEMAP", callback_signature:"edgeMap(G, U, F, C) -> VertexSubset", description:"Applies a function F over all edges touching active vertices U where destination vertex matches condition C. Dynamically selects sparse or dense traversal.", parameters:"Graph G, VertexSubset U, Function F(source, dest), Condition C(dest)"}}, {_id:9, properties:{name:"EDGEMAPSPARSE", callback_signature:"edgeMapSparse(G, U, F, C) -> sparse VertexSubset", description:"Top-down traversal over edges of active vertices. Efficient for small frontiers.", parameters:"Graph G, VertexSubset U, Function F, Condition C"}}, {_id:10, properties:{name:"EDGEMAPDENSE", callback_signature:"edgeMapDense(G, U, F, C) -> dense VertexSubset", description:"Bottom-up traversal over all unvisited vertices. Efficient for large frontiers.", parameters:"Graph G, VertexSubset U, Function F, Condition C"}}, {_id:11, properties:{name:"VERTEXMAP", callback_signature:"vertexMap(U, F) -> void", description:"Applies a function over every vertex in a VertexSubset.", parameters:"VertexSubset U, Function F(vertex)"}}, {_id:12, properties:{name:"SIZE", callback_signature:"size(U) -> int", description:"Returns the number of vertices in a VertexSubset.", parameters:"VertexSubset U"}}] AS row
 CREATE (n:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row._id}) SET n += row.properties SET n:Abstraction;
-UNWIND [{start: {_id:2}, end: {_id:8}, properties:{}}, {start: {_id:2}, end: {_id:11}, properties:{}}, {start: {_id:2}, end: {_id:7}, properties:{}}, {start: {_id:2}, end: {_id:12}, properties:{}}, {start: {_id:2}, end: {_id:9}, properties:{}}, {start: {_id:2}, end: {_id:10}, properties:{}}] AS row
-MATCH (start:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.start._id})
-MATCH (end:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.end._id})
-CREATE (start)-[r:PROVIDES]->(end) SET r += row.properties;
-UNWIND [{start: {_id:13}, end: {_id:4}, properties:{}}, {start: {_id:13}, end: {_id:3}, properties:{}}, {start: {_id:16}, end: {_id:4}, properties:{}}, {start: {_id:17}, end: {_id:4}, properties:{}}] AS row
-MATCH (start:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.start._id})
-MATCH (end:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.end._id})
-CREATE (start)-[r:USES_STRUCTURE]->(end) SET r += row.properties;
 UNWIND [{start: {_id:32}, end: {_id:13}, properties:{}}, {start: {_id:32}, end: {_id:14}, properties:{}}, {start: {_id:32}, end: {_id:17}, properties:{}}, {start: {_id:33}, end: {_id:13}, properties:{}}, {start: {_id:34}, end: {_id:13}, properties:{}}, {start: {_id:35}, end: {_id:13}, properties:{}}, {start: {_id:36}, end: {_id:17}, properties:{}}, {start: {_id:37}, end: {_id:18}, properties:{}}, {start: {_id:38}, end: {_id:13}, properties:{}}, {start: {_id:38}, end: {_id:17}, properties:{}}, {start: {_id:39}, end: {_id:13}, properties:{}}, {start: {_id:39}, end: {_id:16}, properties:{}}, {start: {_id:40}, end: {_id:15}, properties:{}}] AS row
 MATCH (start:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.start._id})
 MATCH (end:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.end._id})
@@ -79,6 +71,10 @@ UNWIND [{start: {_id:1}, end: {_id:19}, properties:{}}] AS row
 MATCH (start:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.start._id})
 MATCH (end:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.end._id})
 CREATE (start)-[r:PROPOSES]->(end) SET r += row.properties;
+UNWIND [{start: {_id:2}, end: {_id:8}, properties:{}}, {start: {_id:2}, end: {_id:11}, properties:{}}, {start: {_id:2}, end: {_id:7}, properties:{}}, {start: {_id:2}, end: {_id:12}, properties:{}}, {start: {_id:2}, end: {_id:9}, properties:{}}, {start: {_id:2}, end: {_id:10}, properties:{}}] AS row
+MATCH (start:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.start._id})
+MATCH (end:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.end._id})
+CREATE (start)-[r:USES]->(end) SET r += row.properties;
 UNWIND [{start: {_id:45}, end: {_id:13}, properties:{}}, {start: {_id:46}, end: {_id:13}, properties:{}}, {start: {_id:47}, end: {_id:13}, properties:{}}, {start: {_id:48}, end: {_id:16}, properties:{}}] AS row
 MATCH (start:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.start._id})
 MATCH (end:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.end._id})
@@ -108,6 +104,10 @@ MATCH (start:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.start._id})
 MATCH (end:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.end._id})
 CREATE (start)-[r:EVALUATES]->(end) SET r += row.properties;
 UNWIND [{start: {_id:13}, end: {_id:8}, properties:{}}, {start: {_id:13}, end: {_id:11}, properties:{}}, {start: {_id:13}, end: {_id:12}, properties:{}}, {start: {_id:14}, end: {_id:8}, properties:{}}, {start: {_id:15}, end: {_id:8}, properties:{}}, {start: {_id:15}, end: {_id:11}, properties:{}}, {start: {_id:16}, end: {_id:8}, properties:{}}, {start: {_id:16}, end: {_id:11}, properties:{}}, {start: {_id:17}, end: {_id:8}, properties:{}}, {start: {_id:17}, end: {_id:11}, properties:{}}, {start: {_id:18}, end: {_id:8}, properties:{}}, {start: {_id:18}, end: {_id:11}, properties:{}}] AS row
+MATCH (start:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.start._id})
+MATCH (end:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.end._id})
+CREATE (start)-[r:USES]->(end) SET r += row.properties;
+UNWIND [{start: {_id:13}, end: {_id:4}, properties:{}}, {start: {_id:13}, end: {_id:3}, properties:{}}, {start: {_id:16}, end: {_id:4}, properties:{}}, {start: {_id:17}, end: {_id:4}, properties:{}}] AS row
 MATCH (start:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.start._id})
 MATCH (end:`UNIQUE IMPORT LABEL`{`UNIQUE IMPORT ID`: row.end._id})
 CREATE (start)-[r:USES]->(end) SET r += row.properties;
