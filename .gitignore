@@ -23,3 +23,5 @@ logs/
 
 # Anti-Gravity
 .gemini/
+
+temp.cpp
