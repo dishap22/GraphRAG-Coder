@@ -2,11 +2,15 @@ import argparse
 import sys
 import json
 
+from dotenv import load_dotenv
 from core.pipeline import Pipeline
 from impl.models.hpc_coder import HPCCoder
 from impl.retrievers.neo4j_retriever import Neo4jRetriever
 from impl.benchmarks.adapters.pareval import ParEvalAdapter
 from impl.testers.openmp_tester import OpenMPTester
+
+# Load environment variables at startup
+load_dotenv()
 
 def get_model(model_name: str):
     """
@@ -34,8 +38,17 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     current_prompt = prompt
     for attempt in range(max_attempts):
         print(f"\n--- Attempt {attempt + 1}/{max_attempts} ---")
+        
+        # We manually call retrieve here to show the user what was found
+        print("Retrieving context from Knowledge Graph...")
+        context = retriever.retrieve(current_prompt)
+        print("\n--- Retrieved Context ---")
+        print(context)
+        print("--------------------------")
+
         # Execute
-        code = pipeline.run_interactive(current_prompt)
+        print("Generating code...")
+        code = model.generate(prompt=current_prompt, context=context)
 
         print("\n--- Generated Code ---")
         print(code)
@@ -96,6 +109,19 @@ def run_eval(use_rag: bool = True, model_name: str = "hpc-coder"):
     print("--------------------------")
 
 
+def run_retrieve(prompt: str):
+    """
+    Run retrieval only to test Knowledge Graph connectivity and results.
+    """
+    print(f"--- GraphRAG-Coder Retrieval Test ---")
+    print(f"Prompt: {prompt}")
+    retriever = Neo4jRetriever()
+    context = retriever.retrieve(prompt)
+    print("\n--- Retrieved Context ---")
+    print(context)
+    print("--------------------------")
+
+
 def main():
     parser = argparse.ArgumentParser(description="GraphRAG-Coder: Evaluate SLMs for Parallel Graph Algorithms")
     subparsers = parser.add_subparsers(dest="mode", help="Running mode")
@@ -115,6 +141,10 @@ def main():
     baseline_parser.add_argument("--benchmark", type=str, default="pareval", help="Which benchmark to use")
     baseline_parser.add_argument("--model", type=str, default="hpc-coder", help="Model type to use")
 
+    # Retrieval test mode parser
+    retrieve_parser = subparsers.add_parser("retrieve", help="Test KG retrieval for a prompt")
+    retrieve_parser.add_argument("--prompt", type=str, required=True, help="Prompt to search for")
+
     args = parser.parse_args()
 
     if args.mode == "interactive":
@@ -123,6 +153,8 @@ def main():
         run_eval(use_rag=True, model_name=args.model)
     elif args.mode == "eval-baseline":
         run_eval(use_rag=False, model_name=args.model)
+    elif args.mode == "retrieve":
+        run_retrieve(args.prompt)
     else:
         parser.print_help()
         sys.exit(1)

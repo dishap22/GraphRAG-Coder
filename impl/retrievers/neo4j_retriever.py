@@ -1,92 +1,91 @@
-import json
 import os
 from typing import List, Dict, Any
+from neo4j import GraphDatabase
+from dotenv import load_dotenv
 from core.interfaces import Retriever
 
 class Neo4jRetriever(Retriever):
     """
-    A concrete implementation of Retriever that connects to a Neo4j Knowledge Graph.
-    Uses RAG to find relevant papers, algorithms, or snippets for the given prompt.
-    
-    Loads exported JSON files into memory instead to bypass local node limits.
+    A concrete implementation of Retriever that connects to a live Neo4j Knowledge Graph.
+    Uses the official neo4j python driver to find relevant clusters of information for RAG.
     """
-    def __init__(self, uri: str = "bolt://localhost:7687", user: str = "neo4j", password: str = "password"):
-        self.uri = uri
-        self.user = user
-        self.password = password
-        print(f"Initializing Neo4jRetriever (in-memory mode for JSON mappings)")
+    def __init__(self, uri: str = None, user: str = None, password: str = None):
+        load_dotenv()
+        # Fallback to env vars, then to defaults
+        self.uri = uri or os.getenv("NEO4J_URI", "neo4j://localhost:7687")
+        self.user = user or os.getenv("NEO4J_USER", "neo4j")
+        self.password = password or os.getenv("NEO4J_PASSWORD", "password")
         
-        # Load local ligra.json
-        self.knowledge_base = []
-        filepath = os.path.join("data", "knowledge_graph", "ligra.json")
+        print(f"Initializing Neo4jRetriever (connecting to {self.uri})")
         try:
-            with open(filepath, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-                # Parse Neo4j export structure
-                for record in data:
-                    fields = record.get('_fields', [])
-                    for field in fields:
-                        if isinstance(field, dict) and 'labels' in field and 'properties' in field:
-                            labels = field['labels']
-                            props = field['properties']
-                            self.knowledge_base.append({
-                                'labels': labels,
-                                'properties': props
-                            })
+            self.driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
+            # Verify connectivity
+            self.driver.verify_connectivity()
         except Exception as e:
-            print(f"Warning: Failed to load {filepath}. Error: {e}")
+            print(f"Error: Failed to connect to Neo4j at {self.uri}. Details: {e}")
+            self.driver = None
+
+    def close(self):
+        if self.driver:
+            self.driver.close()
 
     def retrieve(self, query: str) -> str:
-        query_lower = query.lower()
-        matched_items = []
-        
-        for item in self.knowledge_base:
-            props = item.get('properties', {})
-            name = props.get('name', '').lower()
-            
-            # 1. Exact name match inside query
-            if name and name in query_lower:
-                matched_items.append(item)
-                continue
-                
-            # If it's a core abstraction, we might want to include it often for OpenMP ligra graph
-            labels = item.get('labels', [])
-            if 'Abstraction' in labels:
-                # Include abstractions if the prompt mentions graph, ligra, or openmp
-                if "parallel" in query_lower or "graph" in query_lower or "ligra" in query_lower or name in query_lower:
-                    if item not in matched_items:
-                        matched_items.append(item)
-                        
-        if not matched_items:
-            return "Relevant snippet: Ensure OpenMP is used appropriately with #pragma omp parallel for syntax for loop parallelization."
+        if not self.driver:
+            return "Retriever Error: No Neo4j connection available. Ensure your credentials in .env are correct."
 
-        context_lines = ["Here is relevant graph knowledge (Abstractions and Algorithms) to use for your OpenMP code:"]
+        query_lower = query.lower()
         
-        # Remove duplicates
-        unique_matches = []
-        seen_names = set()
-        for m in matched_items:
-            n = m.get('properties', {}).get('name')
-            if n not in seen_names:
-                unique_matches.append(m)
-                seen_names.add(n)
+        # We'll use a simple keyword-based retrieval since we don't have embeddings here.
+        # We look for nodes whose 'name' property is mentioned in the query.
+        
+        cypher_query = """
+        MATCH (n)
+        WHERE n.name IS NOT NULL AND (
+            toLower($query_text) CONTAINS toLower(n.name) OR
+            (n:Abstraction AND ($query_text CONTAINS 'parallel' OR $query_text CONTAINS 'graph' OR $query_text CONTAINS 'ligra'))
+        )
+        RETURN labels(n) as labels, properties(n) as properties
+        LIMIT 10
+        """
+        
+        context_lines = []
+        try:
+            with self.driver.session() as session:
+                result = session.run(cypher_query, query_text=query)
+                records = list(result)
                 
-        for match in unique_matches:
-            props = match['properties']
-            labels = match.get('labels', [])
-            label_str = labels[0] if labels else "Graph Node"
-            
-            name = props.get('name', 'Unknown')
-            desc = props.get('description', '')
-            signature = props.get('callback_signature', '')
-            complex_str = props.get('complexity', '')
-            
-            ctx = f"- [{label_str}] {name}: {desc}"
-            if signature:
-                ctx += f" Signature: `{signature}`"
-            if complex_str:
-                ctx += f" Complexity: {complex_str}"
-            context_lines.append(ctx)
-            
-        context_lines.append("Remember to generate standard C/C++ OpenMP parallel code incorporating these structures where appropriate.")
+                if not records:
+                    return "Relevant snippet: Ensure OpenMP is used appropriately with #pragma omp parallel for syntax for loop parallelization."
+
+                context_lines.append("Here is relevant graph knowledge (Abstractions and Algorithms) to use for your OpenMP code:")
+                
+                seen_names = set()
+                for record in records:
+                    labels = record["labels"]
+                    props = record["properties"]
+                    name = props.get('name', 'Unknown')
+                    
+                    if name in seen_names:
+                        continue
+                    seen_names.add(name)
+                    
+                    label_str = labels[0] if labels else "Graph Node"
+                    desc = props.get('description', '')
+                    signature = props.get('callback_signature', '')
+                    complex_str = props.get('complexity', '')
+                    
+                    ctx = f"- [{label_str}] {name}: {desc}"
+                    if signature:
+                        ctx += f" Signature: `{signature}`"
+                    if complex_str:
+                        ctx += f" Complexity: {complex_str}"
+                    context_lines.append(ctx)
+                    
+                context_lines.append("Remember to generate standard C/C++ OpenMP parallel code incorporating these structures where appropriate.")
+        except Exception as e:
+            return f"Retriever Error during query execution: {e}"
+
         return "\n".join(context_lines)
+
+    def __del__(self):
+        self.close()

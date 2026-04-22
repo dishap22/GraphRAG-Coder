@@ -25,3 +25,4 @@ logs/
 .gemini/
 
 temp.cpp
+.env

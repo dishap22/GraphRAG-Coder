@@ -33,6 +33,16 @@ cd ..
 ```
 *Note: The system looks for the graph algorithm dataset specifically at `data/ParEval/prompts/raw/graph`.*
 
+### 4. `.env` setup:
+
+Create a `.env` file in the root directory with the following format:
+
+```
+NEO4J_URI=neo4j://127.0.0.1:7687
+NEO4J_USER=neo4j
+NEO4J_PASSWORD=password
+```
+
 ## Usage
 
 You can run GraphRAG-Coder in different modes using the `main.py` entry point. Ensure you run scripts via `uv run` if you haven't activated the virtual environment directly:
@@ -54,6 +64,11 @@ Run the automated benchmarks without RAG (baseline generation):
 ```bash
 uv run python main.py eval-baseline --benchmark pareval --model hpc-coder
 ```
+
+### Retrieve Mode
+
+Retrieves context for the prompt to demonstrate retrieval. Does not generate code.
+
 
 ## Building the Knowledge Graph
 
