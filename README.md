@@ -54,3 +54,44 @@ Run the automated benchmarks without RAG (baseline generation):
 ```bash
 uv run python main.py eval-baseline --benchmark pareval --model hpc-coder
 ```
+
+## Building the Knowledge Graph
+
+The graph's schema is provided in `data/knowledge_graph/schema.md`. Please follow the merge guidelines detailed there when adding new nodes or relationships to ensure operations are idempotent and to avoid data redundancies.
+
+### Some Useful Queries
+
+1. To view the entire graph:
+```cypher
+MATCH (n)-[r]->(m)
+RETURN n,r,m;
+```
+
+2. To export the graph to `.cypher`:
+
+NOTE: This requires the APOC plugin to be added to the database instance in Neo4j.
+
+```cypher
+CALL apoc.export.cypher.all("graph.cypher", {
+  useOptimizations: {type: "UNWIND_BATCH", unwindBatchSize: 1000},
+  format: "plain"
+});
+```
+
+3. To show the graph's schema:
+
+```cypher
+CALL db.schema.visualization();
+```
+
+4. To show properties for every node type:
+
+```cypher
+CALL db.schema.nodeTypeProperties();
+```
+
+5. To show properties for every relationship type:
+
+```cypher
+CALL db.schema.relTypeProperties();
+```
