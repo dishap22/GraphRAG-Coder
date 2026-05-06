@@ -61,7 +61,7 @@ class HPCCoder(GenerationModel):
         # These generation parameters could be made configurable later
         response = self.generator(
             formatted_prompt,
-            max_new_tokens=1024,
+            max_new_tokens=4096,
             max_length=None,
             temperature=0.3,
             top_p=0.95,

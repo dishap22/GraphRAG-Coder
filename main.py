@@ -6,8 +6,6 @@ from dotenv import load_dotenv
 from core.pipeline import Pipeline
 from impl.models.hpc_coder import HPCCoder
 from impl.retrievers.neo4j_retriever import Neo4jRetriever
-from impl.benchmarks.adapters.pareval import ParEvalAdapter
-from impl.testers.openmp_tester import OpenMPTester
 
 # Load environment variables at startup
 load_dotenv()
@@ -29,84 +27,31 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     # Initialize components
     model = get_model(model_name)
     retriever = Neo4jRetriever()
-    tester = OpenMPTester(compiler="g++")
 
     # Create pipeline
-    pipeline = Pipeline(model=model, retriever=retriever, tester=tester)
+    pipeline = Pipeline(model=model, retriever=retriever)
 
-    max_attempts = 5
-    current_prompt = prompt
-    for attempt in range(max_attempts):
-        print(f"\n--- Attempt {attempt + 1}/{max_attempts} ---")
-        
-        # We manually call retrieve here to show the user what was found
-        print("Retrieving context from Knowledge Graph...")
-        context = retriever.retrieve(current_prompt)
-        print("\n--- Retrieved Context ---")
-        print(context)
-        print("--------------------------")
+    # Retrieval
+    print("Retrieving context from Knowledge Graph...")
+    context = retriever.retrieve(prompt)
+    print("\n--- Retrieved Context ---")
+    print(context)
+    print("--------------------------")
 
-        # Execute
-        print("Generating code...")
-        code = model.generate(prompt=current_prompt, context=context)
+    # Generation
+    print("Generating code...")
+    code = model.generate(prompt=prompt, context=context)
 
-        print("\n--- Generated Code ---")
-        print(code)
-        print("----------------------")
-        
-        print("\n--- Testing Generated Code ---")
-        test_result = tester.test(current_prompt, code, problem_id="interactive")
-        print(json.dumps(test_result, indent=2))
-        print("------------------------------")
-        
-        if not test_result.get("compilation_error", True):
-            print("\nCompilation successful.")
-            
-            # Calculate GigaFLOPS
-            exec_time = test_result.get("execution_time", 0.0)
-            if exec_time > 0:
-                print(f"Execution time: {exec_time:.6f} seconds")
-                try:
-                    ops_input = input("Enter the estimated number of floating-point operations (or press Enter to skip): ")
-                    if ops_input.strip():
-                        ops = float(ops_input)
-                        gflops = ops / (exec_time * 1e9)
-                        print(f"Estimated Performance: {gflops:.6f} GigaFLOPS")
-                except ValueError:
-                    print("Invalid input for operations. Skipping GigaFLOPS calculation.")
-            else:
-                print("Execution time was zero or unavailable. Skipping GigaFLOPS calculation.")
-            break
-        else:
-            print("\nCompilation failed. Adjusting prompt and retrying...")
-            error_msg = test_result.get("error", "Unknown compilation error, possibly incomplete code.")
-            current_prompt = prompt + f"\n\nPrevious attempt failed to compile. The compiler output was:\n{error_msg}\n\nPlease fix the compilation errors. Ensure the code is a complete, compilable C++ program with all required headers."
+    print("\n--- Generated Code ---")
+    print(code)
+    print("----------------------")
 
 
 def run_eval(use_rag: bool = True, model_name: str = "hpc-coder"):
     """
     Run pipeline in evaluation mode.
     """
-    mode_name = "Evaluation (RAG)" if use_rag else "Evaluation (Baseline)"
-    print(f"--- GraphRAG-Coder {mode_name} Mode ---")
-    # Initialize components
-    model = get_model(model_name)
-    if  use_rag:
-        retriever = Neo4jRetriever()
-    else:
-        retriever = None
-    tester = OpenMPTester()
-    benchmark = ParEvalAdapter()
-
-    # Create pipeline
-    pipeline = Pipeline(model=model, retriever=retriever, tester=tester)
-
-    # Execute
-    results = pipeline.run_eval(benchmark, use_rag=use_rag)
-
-    print("\n--- Evaluation Results ---")
-    print(json.dumps(results, indent=2))
-    print("--------------------------")
+    pass
 
 
 def run_retrieve(prompt: str):
