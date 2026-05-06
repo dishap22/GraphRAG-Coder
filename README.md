@@ -22,18 +22,7 @@ uv sync
 ```
 *Note: This will install packages (including PyTorch) into the `.venv` directory based on the `uv.lock` file.*
 
-### 3. Download the ParEval Dataset
-To run the benchmarks, you need to clone the ParEval repository into the `data/` directory:
-
-```bash
-mkdir -p data
-cd data
-git clone https://github.com/parallelcodefoundry/ParEval.git
-cd ..
-```
-*Note: The system looks for the graph algorithm dataset specifically at `data/ParEval/prompts/raw/graph`.*
-
-### 4. `.env` setup:
+### 3. `.env` setup:
 
 Create a `.env` file in the root directory with the following format:
 
