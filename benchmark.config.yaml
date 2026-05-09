@@ -1,0 +1,36 @@
+# benchmark.config.yaml — Configuration for the HPC benchmarking pipeline
+#
+# Usage:
+#   python main.py eval --config benchmark.config.yaml
+#   python main.py eval-baseline --config benchmark.config.yaml
+
+# Which benchmark suite(s) to run: "openmp", "cuda", or "all"
+suite: "openmp"
+
+# Common settings
+evals_dir: "data/evals"
+matrix_size: 512
+num_iterations: 10
+timeout_seconds: 30
+max_retries: 5
+
+# OpenMP-specific settings
+openmp:
+  compiler: "g++"
+  compile_flags: ["-fopenmp", "-O3", "-std=c++17"]
+  impl_dir: null            # Optional dir with pre-written .cpp implementations
+  output_csv: "impl/evaluation/summary_report_omp.csv"
+  log_file: "impl/evaluation/benchmark_omp.log"
+
+# CUDA-specific settings
+cuda:
+  compiler: "nvcc"
+  compile_flags: ["-O3", "-std=c++17"]
+  impl_dir: null            # Optional dir with pre-written .cu implementations
+  output_csv: "impl/evaluation/summary_report_cuda.csv"
+  log_file: "impl/evaluation/benchmark_cuda.log"
+
+# Model settings
+model:
+  name: "hpc-coder"
+  skip_model: false          # If true, requires impl_dir per suite
