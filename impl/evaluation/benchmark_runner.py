@@ -36,6 +36,7 @@ class BenchmarkConfig:
     skip_model: bool
     save_generated_code: bool
     generated_code_dir: str
+    hardware: Dict[str, Any]
     openmp: SuiteConfig
     cuda: SuiteConfig
 
@@ -104,6 +105,7 @@ def load_config(config_path: str) -> BenchmarkConfig:
         skip_model=model_cfg.get("skip_model", False),
         save_generated_code=raw.get("save_generated_code", True),
         generated_code_dir=raw.get("generated_code_dir", "impl/evaluation/results/generated"),
+        hardware=raw.get("hardware", {}),
         openmp=omp_config,
         cuda=cuda_config,
     )
@@ -179,6 +181,7 @@ class BenchmarkRunner:
                     compile_flags=cfg.openmp.compile_flags,
                     save_generated_code=cfg.save_generated_code,
                     generated_code_dir=cfg.generated_code_dir,
+                    hardware_spec=cfg.hardware,
                 )
                 results["openmp"] = omp_results
             except Exception as e:
@@ -207,6 +210,7 @@ class BenchmarkRunner:
                     compile_flags=cfg.cuda.compile_flags,
                     save_generated_code=cfg.save_generated_code,
                     generated_code_dir=cfg.generated_code_dir,
+                    hardware_spec=cfg.hardware,
                 )
                 results["cuda"] = cuda_results
             except Exception as e:

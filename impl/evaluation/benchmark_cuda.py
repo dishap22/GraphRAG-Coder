@@ -5,7 +5,7 @@ import subprocess
 from typing import Optional, Dict, Any, List
 
 from impl.evaluation.utils import (setup_logger, discover_problems, compile_source, run_binary, validate_output, compute_metrics, estimate_hardware_utilization,
-    aggregate_results, parse_harness_output, clean, build_prompt_from_stub, extract_function_body, parse_matrix_from_string, save_generated_kernel, ProblemInfo,)
+    aggregate_results, parse_harness_output, clean, build_prompt_from_stub, extract_function_body, parse_matrix_from_string, save_generated_kernel, ProblemInfo, run_generic_suite)
 
 # Default Constants (overridable via run_suite parameters)
 COMPILER = "nvcc"
@@ -14,48 +14,6 @@ NUM_ITERATIONS = 10
 TIMEOUT_SECONDS = 30
 MAX_RETRIES = 5    # Self-correction: max re-prompts to HPCCoder
 MATRIX_SIZE = 512  # Default NxN adjacency matrix size for benchmarking
-
-
-# HPCCoder integration
-def get_model():
-    """
-    Instantiate the HPCCoder model for code generation.
-
-    Returns:
-        HPCCoder instance, or None if model loading fails.
-    """
-    try:
-        from impl.models.hpc_coder import HPCCoder
-        model = HPCCoder()
-        return model
-    except Exception as e:
-        logging_fallback = setup_logger("benchmark_cuda")
-        logging_fallback.error(f"Failed to load HPCCoder model: {e}")
-        return None
-
-
-def generate_implementation(model, problem: ProblemInfo, logger,
-                            context: Optional[str] = None) -> str:
-    """
-    Use HPCCoder to generate a CUDA kernel implementation from the eval stub.
-
-    Args:
-        model: HPCCoder instance.
-        problem: Parsed problem metadata.
-        logger: Logger instance.
-        context: Optional RAG context from knowledge graph.
-
-    Returns:
-        Generated kernel code string.
-    """
-    prompt = build_prompt_from_stub(problem)
-    logger.info(f"  Prompting HPCCoder for '{problem.name}' implementation...")
-
-    generated = model.generate(prompt=prompt, context=context)
-    # Extract just the target kernel function
-    func_code = extract_function_body(generated, problem.func_name)
-    logger.debug(f"  Generated code:\n{func_code[:200]}...")
-    return func_code
 
 
 def check_cuda_available(logger) -> bool:
@@ -308,221 +266,12 @@ def _generate_cuda_call_code(problem: ProblemInfo, N: int):
     return alloc_code, call_code, result_copy, result_print
 
 
-# Benchmark pipeline for a single problem
-def benchmark_problem(
-    problem: ProblemInfo,
-    implementation: str,
-    work_dir: str,
-    logger,
-    compiler: str = COMPILER,
-    compile_flags: Optional[List[str]] = None,
-    timeout: int = TIMEOUT_SECONDS,
-    matrix_size: int = MATRIX_SIZE,
-    num_iterations: int = NUM_ITERATIONS,
-) -> Dict[str, Any]:
-    """
-    Full benchmark pipeline for one CUDA problem:
-    compile → run → validate → collect metrics.
-
-    Args:
-        problem: Problem metadata.
-        implementation: Generated kernel code.
-        work_dir: Working directory for temp files.
-        logger: Logger instance.
-        compiler: Compiler command (default: nvcc).
-        compile_flags: Compiler flags (default: module-level COMPILE_FLAGS).
-        timeout: Timeout in seconds for compile/run.
-        matrix_size: NxN adjacency matrix dimension.
-        num_iterations: Number of timed iterations.
-
-    Returns:
-        Result dict with all metric columns.
-    """
-    if compile_flags is None:
-        compile_flags = COMPILE_FLAGS
-
-    result = {
-        "Problem_Name": problem.name,
-        "Pass@1": 0,
-        "Cycles_to_Success": 0,
-        "Mean_Time": 0.0,
-        "Std_Dev": 0.0,
-        "Speedup_Ratio": "N/A",
-        "Hardware_Utilization": "N/A",
-        "Status": "Unknown",
-    }
-
-    # Generate harness
-    harness_code = generate_cuda_harness(
-        problem, implementation, N=matrix_size, num_iterations=num_iterations
-    )
-    source_path = os.path.join(work_dir, f"harness_{problem.name}.cu")
-    binary_path = os.path.join(work_dir, f"harness_{problem.name}")
-
-    with open(source_path, "w") as f:
-        f.write(harness_code)
-
-    # Compile with nvcc
-    logger.info(f"  Compiling {source_path}...")
-    comp = compile_source(source_path, binary_path, compiler, compile_flags,
-                          timeout=timeout)
-    if not comp.success:
-        logger.error(f"  Compile failed: {comp.stderr[:500]}")
-        result["Status"] = "Compile Error"
-        return result
-
-    logger.info(f"  Compilation successful.")
-
-    # Execute
-    logger.info(f"  Running benchmark ({num_iterations} iterations)...")
-    run = run_binary(binary_path, timeout=timeout)
-    if run.timed_out:
-        logger.warning(f"  Execution timed out after {timeout}s")
-        result["Status"] = "Timeout"
-        return result
-    if not run.success:
-        logger.error(
-            f"  Runtime error (exit code {run.returncode}): "
-            f"{run.stderr[:500]}"
-        )
-        result["Status"] = "Runtime Error"
-        return result
-
-    # Parse timing data and result
-    times, actual_result = parse_harness_output(run.stdout)
-    logger.info(f"  Got {len(times)} timing samples, result={actual_result}")
-
-    # Validation with example data
-    val_passed = False
-    example_data, example_N = parse_matrix_from_string(problem.example_input)
-
-    if example_data:
-        logger.info(f"  Performing validation with example input (N={example_N})...")
-        val_harness = generate_cuda_harness(
-            problem, implementation, N=example_N, num_iterations=1, matrix_data=example_data
-        )
-        val_source = os.path.join(work_dir, f"val_{problem.name}.cu")
-        val_bin = os.path.join(work_dir, f"val_{problem.name}")
-        with open(val_source, "w") as f:
-            f.write(val_harness)
-
-        val_comp = compile_source(val_source, val_bin, compiler, compile_flags, timeout=timeout)
-        if val_comp.success:
-            val_run = run_binary(val_bin, timeout=timeout)
-            if val_run.success:
-                _, val_actual = parse_harness_output(val_run.stdout)
-                val_passed = validate_output(val_actual, problem.example_output)
-                if val_passed:
-                    logger.info("  Validation PASSED.")
-                else:
-                    logger.warning(f"  Validation FAILED: got '{val_actual}', expected '{problem.example_output}'")
-            else:
-                logger.error(f"  Validation runtime error: {val_run.stderr[:200]}")
-        else:
-            logger.error(f"  Validation compile error: {val_comp.stderr[:200]}")
-    else:
-        logger.info("  No valid example input found. Falling back to non-zero result check.")
-        val_passed = len(actual_result) > 0 and actual_result != "0"
-
-    if not val_passed:
-        result["Status"] = "Validation Error"
-        return result
-
-    # Benchmark Run (already executed above, results are in `times`)
-    result["Status"] = "Success"
-
-    # Compute metrics
-    metrics = compute_metrics(times)
-    result["Mean_Time"] = round(metrics["mean"], 9)
-    result["Std_Dev"] = round(metrics["std_dev"], 9)
-    result["Hardware_Utilization"] = estimate_hardware_utilization(
-        problem.name, matrix_size, metrics["mean"], paradigm="cuda"
-    )
-
-    return result
-
-
-# Self-correction loop
-def benchmark_with_retries(
-    problem: ProblemInfo,
-    model,
-    work_dir: str,
-    logger,
-    context: Optional[str] = None,
-    impl_code: Optional[str] = None,
-    max_retries: int = MAX_RETRIES,
-    save_generated_code: bool = True,
-    generated_code_dir: str = "impl/evaluation/results/generated",
-    **kwargs,
-) -> Dict[str, Any]:
-    """
-    Run the CUDA benchmark with self-correction: if the first attempt fails,
-    re-prompt HPCCoder up to max_retries times.
-
-    Args:
-        problem: Problem metadata.
-        model: HPCCoder instance (can be None if impl_code provided).
-        work_dir: Working directory.
-        logger: Logger.
-        context: Optional RAG context.
-        impl_code: Pre-written implementation (skips model generation).
-        max_retries: Maximum number of retry attempts.
-        **kwargs: Forwarded to benchmark_problem (compiler, compile_flags, etc.).
-
-    Returns:
-        Result dict with Pass@1 and Cycles_to_Success filled in.
-    """
-    for attempt in range(1, max_retries + 1):
-        logger.info(f"  Attempt {attempt}/{max_retries}")
-
-        # Get implementation
-        if impl_code and attempt == 1:
-            implementation = impl_code
-        elif model:
-            implementation = generate_implementation(
-                model, problem, logger, context
-            )
-        else:
-            logger.error("  No model and no pre-written implementation.")
-            return {
-                "Problem_Name": problem.name,
-                "Pass@1": 0,
-                "Cycles_to_Success": 0,
-                "Mean_Time": 0.0,
-                "Std_Dev": 0.0,
-                "Speedup_Ratio": "N/A",
-                "Hardware_Utilization": "N/A",
-                "Status": "No Implementation",
-            }
-
-        # Save generated kernel for manual analysis (all attempts)
-        if save_generated_code:
-            save_generated_kernel(
-                implementation, problem.name, generated_code_dir, "cuda", attempt=attempt
-            )
-
-        # Run benchmark
-        result = benchmark_problem(problem, implementation, work_dir, logger,
-                                   **kwargs)
-
-        # Track self-correction metrics
-        if result["Status"] == "Success":
-            result["Pass@1"] = 1 if attempt == 1 else 0
-            result["Cycles_to_Success"] = attempt
-            return result
-
-        logger.warning(f"  Attempt {attempt} failed: {result['Status']}")
-
-    # All retries exhausted
-    result["Cycles_to_Success"] = max_retries
-    return result
-
-
 # Suite entry point (called by BenchmarkRunner)
 def run_suite(
     evals_dir: str,
     model,
     logger,
+    hardware_spec: Dict[str, Any],
     retriever=None,
     use_rag: bool = True,
     impl_dir: Optional[str] = None,
@@ -538,30 +287,7 @@ def run_suite(
 ) -> List[Dict[str, Any]]:
     """
     Run the full CUDA benchmark suite programmatically.
-
-    This is the primary entry point used by the pipeline's eval mode.
-
-    Args:
-        evals_dir: Root directory containing eval problem stubs.
-        model: HPCCoder instance (or None if impl_dir covers all problems).
-        logger: Logger instance.
-        retriever: Optional retriever for RAG context.
-        use_rag: Whether to use RAG context (requires retriever).
-        impl_dir: Optional directory with pre-written .cu implementations.
-        output_csv: Path for the output CSV report.
-        matrix_size: NxN adjacency matrix size.
-        num_iterations: Number of timed iterations per problem.
-        timeout_seconds: Timeout for compile/run operations.
-        max_retries: Maximum self-correction retries per problem.
-        compiler: Compiler command.
-        compile_flags: Compiler flags.
-
-    Returns:
-        List of result dicts, one per problem.
     """
-    if compile_flags is None:
-        compile_flags = COMPILE_FLAGS
-
     logger.info("=" * 60)
     logger.info("CUDA Kernel Benchmarking Engine")
     logger.info("=" * 60)
@@ -574,100 +300,27 @@ def run_suite(
         )
         return []
 
-    # Create working directory for build artifacts
-    work_dir = os.path.join("impl", "evaluation", "_build_cuda")
-    os.makedirs(work_dir, exist_ok=True)
+    if compile_flags is None:
+        compile_flags = COMPILE_FLAGS
 
-    # Discover problems
-    logger.info(f"Discovering CUDA problems in {evals_dir}/cuda/...")
-    problems = discover_problems(evals_dir, "cuda")
-    logger.info(f"Found {len(problems)} problems: {[p.name for p in problems]}")
-
-    if not problems:
-        logger.error("No CUDA problems found.")
-        return []
-
-    # Load optional pre-written implementations
-    impl_cache: Dict[str, str] = {}
-    if impl_dir:
-        logger.info(f"Loading implementations from {impl_dir}/...")
-        for problem in problems:
-            impl_path = os.path.join(impl_dir, f"{problem.name}.cu")
-            if os.path.isfile(impl_path):
-                with open(impl_path, "r") as f:
-                    impl_cache[problem.name] = f.read()
-                logger.info(f"  Loaded implementation for '{problem.name}'")
-
-    # Benchmark kwargs forwarded to benchmark_problem
-    bm_kwargs = dict(
-        compiler=compiler,
-        compile_flags=compile_flags,
-        timeout=timeout_seconds,
+    return run_generic_suite(
+        paradigm="cuda",
+        ext=".cu",
+        generate_harness_fn=generate_cuda_harness,
+        evals_dir=evals_dir,
+        model=model,
+        logger=logger,
+        hardware_spec=hardware_spec,
+        retriever=retriever,
+        use_rag=use_rag,
+        impl_dir=impl_dir,
+        output_csv=output_csv,
         matrix_size=matrix_size,
         num_iterations=num_iterations,
+        timeout_seconds=timeout_seconds,
+        max_retries=max_retries,
+        compiler=compiler,
+        compile_flags=compile_flags,
+        save_generated_code=save_generated_code,
+        generated_code_dir=generated_code_dir,
     )
-
-    # Run benchmarks
-    results = []
-    for problem in problems:
-        logger.info(f"\n{'─' * 50}")
-        logger.info(f"Problem: {problem.name}")
-        logger.info(f"  Function: {problem.func_name}")
-        logger.info(f"  Signature: {problem.signature}")
-        logger.info(f"{'─' * 50}")
-
-        impl_code = impl_cache.get(problem.name)
-
-        # Retrieve RAG context if enabled
-        context = None
-        if use_rag and retriever:
-            prompt = build_prompt_from_stub(problem)
-            logger.info("  Retrieving RAG context...")
-            try:
-                context = retriever.retrieve(prompt)
-                logger.info(f"  Retrieved {len(context)} chars of context.")
-            except Exception as e:
-                logger.warning(f"  RAG retrieval failed: {e}")
-
-        result = benchmark_with_retries(
-            problem=problem,
-            model=model,
-            work_dir=work_dir,
-            logger=logger,
-            context=context,
-            impl_code=impl_code,
-            max_retries=max_retries,
-            save_generated_code=save_generated_code,
-            generated_code_dir=generated_code_dir,
-            **bm_kwargs,
-        )
-        results.append(result)
-
-        logger.info(
-            f"  → {result['Status']} | "
-            f"Pass@1={result['Pass@1']} | "
-            f"Cycles={result['Cycles_to_Success']} | "
-            f"Mean={result['Mean_Time']}s"
-        )
-
-    # Aggregate results
-    logger.info(f"\nWriting results to {output_csv}...")
-    aggregate_results(results, output_csv)
-
-    # Summary
-    logger.info("\n" + "=" * 60)
-    logger.info("CUDA SUMMARY")
-    logger.info("=" * 60)
-    successes = sum(1 for r in results if r["Status"] == "Success")
-    pass_at_1 = sum(1 for r in results if r["Pass@1"] == 1)
-    logger.info(f"  Total problems: {len(results)}")
-    logger.info(f"  Successes:      {successes}/{len(results)}")
-    logger.info(f"  Pass@1:         {pass_at_1}/{len(results)}")
-
-    # Clean up build artifacts
-    logger.info(f"\nCleaning build artifacts in {work_dir}...")
-    removed = clean(work_dir)
-    logger.info(f"  Removed {removed} files.")
-
-    logger.info("CUDA suite done.")
-    return results

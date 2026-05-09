@@ -36,3 +36,23 @@ cuda:
 model:
   name: "hpc-coder"
   skip_model: false          # If true, requires impl_dir per suite
+
+# Hardware specifications for utilization estimates
+hardware:
+  cpu:
+    name: "AMD Ryzen 7 6800HS"
+    cores: 8
+    threads: 16
+    base_clock_ghz: 3.2
+    boost_clock_ghz: 4.7
+    # FP64 theoretical peak: cores x (FMA ops/cycle) x clock
+    # Zen 3+: 2 FMA units x 4 FP64/FMA = 8 FP64 ops/cycle/core
+    peak_gflops_fp64: 300.8    # 8 * 8 * 4.7
+    peak_gflops_fp32: 601.6    # 8 * 16 * 4.7
+    memory_bandwidth_gbs: 51.2 # DDR5-6400 dual channel
+  gpu:
+    name: "AMD Radeon 680M (iGPU)"
+    compute_units: 12
+    peak_gflops_fp32: 3379.0   # ~3.4 TFLOPS
+    peak_gflops_fp64: 211.0    # ~0.2 TFLOPS (1/16 rate)
+    memory_bandwidth_gbs: 51.2 # Shared system memory

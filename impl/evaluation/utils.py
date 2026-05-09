@@ -18,29 +18,7 @@ from typing import List, Dict, Any, Optional, Tuple, NamedTuple
 from pathlib import Path
 
 
-# Hardware Constants
-HARDWARE_SPEC = {
-    "cpu": {
-        "name": "AMD Ryzen 7 6800HS",
-        "cores": 8,
-        "threads": 16,
-        "base_clock_ghz": 3.2,
-        "boost_clock_ghz": 4.7,
-        # FP64 theoretical peak: cores × (FMA ops/cycle) × clock
-        # Zen 3+: 2 FMA units × 4 FP64/FMA = 8 FP64 ops/cycle/core
-        "peak_gflops_fp64": 8 * 8 * 4.7,   # ~300 GFLOPS
-        "peak_gflops_fp32": 8 * 16 * 4.7,  # ~601 GFLOPS
-        "memory_bandwidth_gbs": 51.2,       # DDR5-6400 dual channel
-    },
-    "gpu": {
-        "name": "AMD Radeon 680M (iGPU)",
-        "compute_units": 12,
-        "peak_gflops_fp32": 3379,   # ~3.4 TFLOPS
-        "peak_gflops_fp64": 211,    # ~0.2 TFLOPS (1/16 rate)
-        "memory_bandwidth_gbs": 51.2,  # Shared system memory
-    },
-}
-
+# Hardware Constants removed, they are now parsed from benchmark.config.yaml
 class ProblemInfo(NamedTuple):
     """Metadata parsed from an eval stub file."""
     name: str
@@ -372,7 +350,7 @@ def compute_metrics(times: List[float]) -> Dict[str, float]:
 
 def estimate_hardware_utilization(
     problem_name: str, N: int, mean_time: float,
-    paradigm: str = "openmp"
+    paradigm: str, hardware_spec: Dict[str, Any]
 ) -> str:
     """
     Estimate hardware utilization (GFLOPS or GB/s) based on
@@ -405,9 +383,9 @@ def estimate_hardware_utilization(
     gflops = (estimated_ops / mean_time) / 1e9
     gbs = (bytes_accessed / mean_time) / 1e9
 
-    hw = HARDWARE_SPEC["cpu"] if paradigm == "openmp" else HARDWARE_SPEC["gpu"]
-    peak = hw["peak_gflops_fp64"] if paradigm == "openmp" else hw["peak_gflops_fp32"]
-    peak_bw = hw["memory_bandwidth_gbs"]
+    hw = hardware_spec.get("cpu", {}) if paradigm == "openmp" else hardware_spec.get("gpu", {})
+    peak = hw.get("peak_gflops_fp64", 0) if paradigm == "openmp" else hw.get("peak_gflops_fp32", 0)
+    peak_bw = hw.get("memory_bandwidth_gbs", 0)
 
     utilization_compute = (gflops / peak) * 100 if peak > 0 else 0
     utilization_memory = (gbs / peak_bw) * 100 if peak_bw > 0 else 0
@@ -645,3 +623,350 @@ def save_generated_kernel(code: str, problem_name: str, directory: str, paradigm
     filepath = os.path.join(directory, f"{filename}{ext}")
     with open(filepath, "w") as f:
         f.write(code)
+
+def generate_implementation(model, problem: ProblemInfo, logger,
+                            context: Optional[str] = None) -> str:
+    """
+    Use HPCCoder to generate a kernel implementation from the eval stub.
+
+    Args:
+        model: HPCCoder instance.
+        problem: Parsed problem metadata.
+        logger: Logger instance.
+        context: Optional RAG context from knowledge graph.
+
+    Returns:
+        Generated function code string.
+    """
+    prompt = build_prompt_from_stub(problem)
+    logger.info(f"  Prompting model for '{problem.name}' implementation...")
+
+    generated = model.generate(prompt=prompt, context=context)
+    # Extract just the target function
+    func_code = extract_function_body(generated, problem.func_name)
+    logger.debug(f"  Generated code:\n{func_code[:200]}...")
+    return func_code
+
+
+def benchmark_problem(
+    problem: ProblemInfo,
+    implementation: str,
+    work_dir: str,
+    logger,
+    generate_harness_fn,
+    ext: str,
+    hardware_spec: Dict[str, Any],
+    paradigm: str,
+    compiler: str,
+    compile_flags: List[str],
+    timeout: int,
+    matrix_size: int,
+    num_iterations: int,
+) -> Dict[str, Any]:
+    """
+    Generic benchmark pipeline for one problem:
+    compile -> run -> validate -> collect metrics.
+    """
+    result = {
+        "Problem_Name": problem.name,
+        "Pass@1": 0,
+        "Cycles_to_Success": 0,
+        "Mean_Time": 0.0,
+        "Std_Dev": 0.0,
+        "Speedup_Ratio": "N/A",
+        "Hardware_Utilization": "N/A",
+        "Status": "Unknown",
+    }
+
+    # Generate harness
+    harness_code = generate_harness_fn(
+        problem, implementation, N=matrix_size, num_iterations=num_iterations
+    )
+    source_path = os.path.join(work_dir, f"harness_{problem.name}{ext}")
+    binary_path = os.path.join(work_dir, f"harness_{problem.name}")
+
+    with open(source_path, "w") as f:
+        f.write(harness_code)
+
+    # Compile
+    logger.info(f"  Compiling {source_path}...")
+    comp = compile_source(source_path, binary_path, compiler, compile_flags,
+                          timeout=timeout)
+    if not comp.success:
+        logger.error(f"  Compile failed: {comp.stderr[:500]}")
+        result["Status"] = "Compile Error"
+        return result
+
+    logger.info(f"  Compilation successful.")
+
+    # Execute
+    logger.info(f"  Running benchmark ({num_iterations} iterations)...")
+    run = run_binary(binary_path, timeout=timeout)
+    if run.timed_out:
+        logger.warning(f"  Execution timed out after {timeout}s")
+        result["Status"] = "Timeout"
+        return result
+    if not run.success:
+        logger.error(f"  Runtime error (exit code {run.returncode}): {run.stderr[:500]}")
+        result["Status"] = "Runtime Error"
+        return result
+
+    # Parse timing data and result
+    times, actual_result = parse_harness_output(run.stdout)
+    logger.info(f"  Got {len(times)} timing samples, result={actual_result}")
+
+    # Validation with example data
+    val_passed = False
+    example_data, example_N = parse_matrix_from_string(problem.example_input)
+
+    if example_data:
+        logger.info(f"  Performing validation with example input (N={example_N})...")
+        val_harness = generate_harness_fn(
+            problem, implementation, N=example_N, num_iterations=1, matrix_data=example_data
+        )
+        val_source = os.path.join(work_dir, f"val_{problem.name}{ext}")
+        val_bin = os.path.join(work_dir, f"val_{problem.name}")
+        with open(val_source, "w") as f:
+            f.write(val_harness)
+
+        val_comp = compile_source(val_source, val_bin, compiler, compile_flags, timeout=timeout)
+        if val_comp.success:
+            val_run = run_binary(val_bin, timeout=timeout)
+            if val_run.success:
+                _, val_actual = parse_harness_output(val_run.stdout)
+                val_passed = validate_output(val_actual, problem.example_output)
+                if val_passed:
+                    logger.info("  Validation PASSED.")
+                else:
+                    logger.warning(f"  Validation FAILED: got '{val_actual}', expected '{problem.example_output}'")
+            else:
+                logger.error(f"  Validation runtime error: {val_run.stderr[:200]}")
+        else:
+            logger.error(f"  Validation compile error: {val_comp.stderr[:200]}")
+    else:
+        logger.info("  No valid example input found. Falling back to non-zero result check.")
+        val_passed = len(actual_result) > 0 and actual_result != "0"
+
+    if not val_passed:
+        result["Status"] = "Validation Error"
+        return result
+
+    result["Status"] = "Success"
+
+    # Compute metrics
+    metrics = compute_metrics(times)
+    result["Mean_Time"] = round(metrics["mean"], 9)
+    result["Std_Dev"] = round(metrics["std_dev"], 9)
+    result["Hardware_Utilization"] = estimate_hardware_utilization(
+        problem.name, matrix_size, metrics["mean"], paradigm=paradigm, hardware_spec=hardware_spec
+    )
+
+    return result
+
+
+def benchmark_with_retries(
+    problem: ProblemInfo,
+    model,
+    work_dir: str,
+    logger,
+    generate_harness_fn,
+    ext: str,
+    hardware_spec: Dict[str, Any],
+    paradigm: str,
+    compiler: str,
+    compile_flags: List[str],
+    timeout: int,
+    matrix_size: int,
+    num_iterations: int,
+    max_retries: int,
+    save_generated_code: bool,
+    generated_code_dir: str,
+    context: Optional[str] = None,
+    impl_code: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Run the benchmark with self-correction: if the first attempt fails,
+    re-prompt the model up to max_retries times.
+    """
+    for attempt in range(1, max_retries + 1):
+        logger.info(f"  Attempt {attempt}/{max_retries}")
+
+        # Get implementation
+        if impl_code and attempt == 1:
+            implementation = impl_code
+        elif model:
+            implementation = generate_implementation(
+                model, problem, logger, context
+            )
+        else:
+            logger.error("  No model and no pre-written implementation.")
+            return {
+                "Problem_Name": problem.name,
+                "Pass@1": 0,
+                "Cycles_to_Success": 0,
+                "Mean_Time": 0.0,
+                "Std_Dev": 0.0,
+                "Speedup_Ratio": "N/A",
+                "Hardware_Utilization": "N/A",
+                "Status": "No Implementation",
+            }
+
+        # Save generated kernel for manual analysis (all attempts)
+        if save_generated_code:
+            save_generated_kernel(
+                implementation, problem.name, generated_code_dir, paradigm, attempt=attempt
+            )
+
+        # Run benchmark
+        result = benchmark_problem(
+            problem=problem,
+            implementation=implementation,
+            work_dir=work_dir,
+            logger=logger,
+            generate_harness_fn=generate_harness_fn,
+            ext=ext,
+            hardware_spec=hardware_spec,
+            paradigm=paradigm,
+            compiler=compiler,
+            compile_flags=compile_flags,
+            timeout=timeout,
+            matrix_size=matrix_size,
+            num_iterations=num_iterations,
+        )
+
+        # Track self-correction metrics
+        if result["Status"] == "Success":
+            result["Pass@1"] = 1 if attempt == 1 else 0
+            result["Cycles_to_Success"] = attempt
+            return result
+
+        logger.warning(f"  Attempt {attempt} failed: {result['Status']}")
+
+    # All retries exhausted
+    result["Cycles_to_Success"] = max_retries
+    return result
+
+
+def run_generic_suite(
+    paradigm: str,
+    ext: str,
+    generate_harness_fn,
+    evals_dir: str,
+    model,
+    logger,
+    hardware_spec: Dict[str, Any],
+    retriever=None,
+    use_rag: bool = True,
+    impl_dir: Optional[str] = None,
+    output_csv: str = "summary.csv",
+    matrix_size: int = 512,
+    num_iterations: int = 10,
+    timeout_seconds: int = 30,
+    max_retries: int = 5,
+    compiler: str = "g++",
+    compile_flags: Optional[List[str]] = None,
+    save_generated_code: bool = True,
+    generated_code_dir: str = "impl/evaluation/results/generated",
+) -> List[Dict[str, Any]]:
+    """
+    Generic suite runner for any paradigm.
+    """
+    if compile_flags is None:
+        compile_flags = []
+
+    # Create working directory for build artifacts
+    work_dir = os.path.join("impl", "evaluation", f"_build_{paradigm}")
+    os.makedirs(work_dir, exist_ok=True)
+
+    # Discover problems
+    logger.info(f"Discovering {paradigm.upper()} problems in {evals_dir}/{paradigm}/...")
+    problems = discover_problems(evals_dir, paradigm)
+    logger.info(f"Found {len(problems)} problems: {[p.name for p in problems]}")
+
+    if not problems:
+        logger.error(f"No {paradigm.upper()} problems found.")
+        return []
+
+    # Load optional pre-written implementations
+    impl_cache: Dict[str, str] = {}
+    if impl_dir:
+        logger.info(f"Loading implementations from {impl_dir}/...")
+        for problem in problems:
+            impl_path = os.path.join(impl_dir, f"{problem.name}{ext}")
+            if os.path.isfile(impl_path):
+                with open(impl_path, "r") as f:
+                    impl_cache[problem.name] = f.read()
+                logger.info(f"  Loaded implementation for '{problem.name}'")
+
+    # Run benchmarks
+    results = []
+    for problem in problems:
+        logger.info(f"\n{'─' * 50}")
+        logger.info(f"Problem: {problem.name}")
+        logger.info(f"  Function: {problem.func_name}")
+        logger.info(f"  Signature: {problem.signature}")
+        logger.info(f"{'─' * 50}")
+
+        impl_code = impl_cache.get(problem.name)
+
+        # Retrieve RAG context if enabled
+        context = None
+        if use_rag and retriever:
+            prompt = build_prompt_from_stub(problem)
+            logger.info("  Retrieving RAG context...")
+            try:
+                context = retriever.retrieve(prompt)
+                logger.info(f"  Retrieved {len(context)} chars of context.")
+            except Exception as e:
+                logger.warning(f"  RAG retrieval failed: {e}")
+
+        result = benchmark_with_retries(
+            problem=problem,
+            model=model,
+            work_dir=work_dir,
+            logger=logger,
+            generate_harness_fn=generate_harness_fn,
+            ext=ext,
+            hardware_spec=hardware_spec,
+            paradigm=paradigm,
+            compiler=compiler,
+            compile_flags=compile_flags,
+            timeout=timeout_seconds,
+            matrix_size=matrix_size,
+            num_iterations=num_iterations,
+            max_retries=max_retries,
+            save_generated_code=save_generated_code,
+            generated_code_dir=generated_code_dir,
+            context=context,
+            impl_code=impl_code,
+        )
+        results.append(result)
+
+        logger.info(
+            f"  → {result['Status']} | "
+            f"Pass@1={result['Pass@1']} | "
+            f"Cycles={result['Cycles_to_Success']} | "
+            f"Mean={result['Mean_Time']}s"
+        )
+
+    # Aggregate results
+    logger.info(f"\nWriting results to {output_csv}...")
+    aggregate_results(results, output_csv)
+
+    # Summary
+    logger.info("\n" + "=" * 60)
+    logger.info(f"{paradigm.upper()} SUMMARY")
+    logger.info("=" * 60)
+    successes = sum(1 for r in results if r["Status"] == "Success")
+    pass_at_1 = sum(1 for r in results if r["Pass@1"] == 1)
+    logger.info(f"  Total problems: {len(results)}")
+    logger.info(f"  Successes:      {successes}/{len(results)}")
+    logger.info(f"  Pass@1:         {pass_at_1}/{len(results)}")
+
+    # Clean up build artifacts
+    logger.info(f"\nCleaning build artifacts in {work_dir}...")
+    removed = clean(work_dir)
+    logger.info(f"  Removed {removed} files.")
+
+    logger.info(f"{paradigm.upper()} suite done.")
+    return results
