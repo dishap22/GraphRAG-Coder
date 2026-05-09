@@ -47,11 +47,58 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     print("----------------------")
 
 
-def run_eval(use_rag: bool = True, model_name: str = "hpc-coder"):
+def run_eval(config_path: str = "benchmark.config.yaml",
+             use_rag: bool = True, model_name: str = "hpc-coder"):
     """
     Run pipeline in evaluation mode.
+
+    Loads the benchmark config, initializes the model and (optionally)
+    the RAG retriever, then runs the selected benchmark suite(s).
     """
-    pass
+    from impl.evaluation.benchmark_runner import BenchmarkRunner, load_config
+
+    # Load config to check if model should be skipped
+    config = load_config(config_path)
+
+    # Resolve model name from config if not overridden
+    effective_model = model_name or config.model_name
+
+    print("--- GraphRAG-Coder Evaluation Mode ---")
+    print(f"  Config:    {config_path}")
+    print(f"  Suite:     {config.suite}")
+    print(f"  RAG:       {'enabled' if use_rag else 'disabled'}")
+    print(f"  Model:     {effective_model}")
+
+    # Initialize model
+    model = None
+    if not config.skip_model:
+        print(f"Loading model '{effective_model}'...")
+        model = get_model(effective_model)
+    else:
+        print("Model loading skipped (skip_model: true in config).")
+
+    # Initialize retriever (only if RAG is enabled)
+    retriever = None
+    if use_rag:
+        print("Initializing Knowledge Graph retriever...")
+        retriever = Neo4jRetriever()
+
+    # Create pipeline and run eval
+    pipeline = Pipeline(model=model, retriever=retriever)
+    results = pipeline.run_eval(config_path=config_path, use_rag=use_rag)
+
+    # Print final summary to stdout
+    print("\n" + "=" * 60)
+    print("EVALUATION COMPLETE")
+    print("=" * 60)
+    for suite_name, suite_results in results.items():
+        n = len(suite_results)
+        s = sum(1 for r in suite_results if r.get("Status") == "Success")
+        p = sum(1 for r in suite_results if r.get("Pass@1") == 1)
+        print(f"  [{suite_name.upper()}] {s}/{n} succeeded, Pass@1: {p}/{n}")
+    print("=" * 60)
+
+    return results
 
 
 def run_retrieve(prompt: str):
@@ -78,12 +125,14 @@ def main():
 
     # Evaluation mode parser
     eval_parser = subparsers.add_parser("eval", help="Run automated benchmarks with RAG")
-    eval_parser.add_argument("--benchmark", type=str, default="pareval", help="Which benchmark to use")
+    eval_parser.add_argument("--config", type=str, default="benchmark.config.yaml",
+                             help="Path to benchmark config YAML")
     eval_parser.add_argument("--model", type=str, default="hpc-coder", help="Model type to use")
 
     # Baseline evaluation mode parser
     baseline_parser = subparsers.add_parser("eval-baseline", help="Run automated benchmarks without RAG")
-    baseline_parser.add_argument("--benchmark", type=str, default="pareval", help="Which benchmark to use")
+    baseline_parser.add_argument("--config", type=str, default="benchmark.config.yaml",
+                                 help="Path to benchmark config YAML")
     baseline_parser.add_argument("--model", type=str, default="hpc-coder", help="Model type to use")
 
     # Retrieval test mode parser
@@ -95,9 +144,9 @@ def main():
     if args.mode == "interactive":
         run_interactive(args.prompt, model_name=args.model)
     elif args.mode == "eval":
-        run_eval(use_rag=True, model_name=args.model)
+        run_eval(config_path=args.config, use_rag=True, model_name=args.model)
     elif args.mode == "eval-baseline":
-        run_eval(use_rag=False, model_name=args.model)
+        run_eval(config_path=args.config, use_rag=False, model_name=args.model)
     elif args.mode == "retrieve":
         run_retrieve(args.prompt)
     else:

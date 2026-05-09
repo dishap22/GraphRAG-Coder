@@ -35,8 +35,23 @@ class Pipeline:
         code = self.model.generate(prompt=prompt, context=context if context else None)
         return code
 
-    def run_eval(self, benchmark: Any, use_rag: bool = True) -> List[Dict[str, Any]]:
+    def run_eval(self, config_path: str = "benchmark.config.yaml",
+                 use_rag: bool = True) -> Dict[str, List[Dict[str, Any]]]:
         """
-        Runs the pipeline over a benchmark dataset for evaluation.
+        Run the HPC benchmark suite(s) defined in the config file.
+
+        Args:
+            config_path: Path to benchmark.config.yaml.
+            use_rag: Whether to use RAG context from the retriever.
+
+        Returns:
+            Dict mapping suite name ("openmp", "cuda") to result lists.
         """
-        pass
+        from impl.evaluation.benchmark_runner import BenchmarkRunner
+
+        runner = BenchmarkRunner(config_path)
+        return runner.run_all(
+            model=self.model,
+            retriever=self.retriever if use_rag else None,
+            use_rag=use_rag,
+        )
