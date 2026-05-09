@@ -5,7 +5,7 @@
 #   python main.py eval-baseline --config benchmark.config.yaml
 
 # Which benchmark suite(s) to run: "openmp", "cuda", or "all"
-suite: "openmp"
+suite: "all"
 
 # Common settings
 evals_dir: "data/evals"
@@ -13,22 +13,24 @@ matrix_size: 512
 num_iterations: 10
 timeout_seconds: 30
 max_retries: 5
+save_generated_code: true
+generated_code_dir: "impl/evaluation/results/generated"
 
 # OpenMP-specific settings
 openmp:
   compiler: "g++"
   compile_flags: ["-fopenmp", "-O3", "-std=c++17"]
   impl_dir: null            # Optional dir with pre-written .cpp implementations
-  output_csv: "impl/evaluation/summary_report_omp.csv"
-  log_file: "impl/evaluation/benchmark_omp.log"
+  output_csv: "impl/evaluation/results/summary_report_omp.csv"
+  log_file: "impl/evaluation/results/benchmark_omp.log"
 
 # CUDA-specific settings
 cuda:
   compiler: "nvcc"
   compile_flags: ["-O3", "-std=c++17"]
   impl_dir: null            # Optional dir with pre-written .cu implementations
-  output_csv: "impl/evaluation/summary_report_cuda.csv"
-  log_file: "impl/evaluation/benchmark_cuda.log"
+  output_csv: "impl/evaluation/results/summary_report_cuda.csv"
+  log_file: "impl/evaluation/results/benchmark_cuda.log"
 
 # Model settings
 model:

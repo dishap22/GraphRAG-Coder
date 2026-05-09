@@ -14,6 +14,8 @@ venv.bak/
 # Benchmark data and repos
 data/ParEval/
 data/pareval_graph.json
+_build_omp/
+_build_cuda/
 
 # IDEs
 .idea/
