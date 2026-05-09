@@ -45,13 +45,13 @@ uv run python main.py interactive --prompt "Write an OpenMP parallel version of 
 ### Evaluation Mode (with RAG)
 Run the automated ParEval benchmarks using the Neo4j Knowledge Graph for context:
 ```bash
-uv run python main.py eval --benchmark pareval --model hpc-coder
+uv run python main.py eval --config benchmark.config.yaml
 ```
 
 ### Evaluation Mode (Baseline)
 Run the automated benchmarks without RAG (baseline generation):
 ```bash
-uv run python main.py eval-baseline --benchmark pareval --model hpc-coder
+uv run python main.py eval-baseline --config benchmark.config.yaml
 ```
 
 ### Retrieve Mode
