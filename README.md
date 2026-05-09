@@ -99,3 +99,10 @@ CALL db.schema.nodeTypeProperties();
 ```cypher
 CALL db.schema.relTypeProperties();
 ```
+
+## Compiling the Report
+
+```bash
+cd report
+typst compile main.typ
+```
