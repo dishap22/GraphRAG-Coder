@@ -63,7 +63,57 @@ Similarly, _KernelBench: Can LLMs Write Efficient GPU Kernels?_ #cite(<ouyang202
 
 Collectively, these works demonstrate that while LLMs and agentic workflows show considerable promise for HPC code generation and optimisation, current systems still face substantial challenges in scalability, repository-level reasoning, parallel programming correctness, and hardware-aware optimisation. These limitations motivate the exploration of approaches that combine smaller specialised models with structured retrieval and external domain knowledge.
 
-= Base Model: HPC-Coder
+= Baseline Model
+== HPC-Coder
+To evaluate whether structured retrieval can improve the capabilities of Small Language Models for HPC code generation, we selected HPC-Coder-v2-1.3B #cite(<chaturvedi2024hpccoderv2studyingcodellms>) as the base generation model. HPC-Coder is a domain-specialized code generation model fine-tuned for parallel programming and high-performance computing tasks using the HPC-INSTRUCT dataset. The dataset contains approximately 120,000 instruction-response pairs covering multiple HPC-oriented languages and programming frameworks, including C, C++, CUDA, OpenMP, OpenCL, Chapel, and Fortran.
+
+HPC-Coder is derived from DeepSeek-Coder models #cite(<guo2024deepseekcoderlargelanguagemodel>) and further fine-tuned on instruction-tuning datasets such as Magicoder-OSS-Instruct #cite(<wei2024magicoderempoweringcodegeneration>) and Evol-Instruct-Code #cite(<luo2025wizardcoderempoweringcodelarge>). Unlike general-purpose coding models, HPC-Coder is explicitly trained on parallel programming patterns and optimisation-oriented code generation tasks.
+
+We selected the 1.3B parameter variant specifically to study the tradeoff between computational efficiency and domain-specific reasoning capability. Compared to larger frontier models, small HPC-specialized models offer lower inference cost, reduced memory usage, and improved deployability in resource-constrained environments. However, their smaller parameter capacity may limit their ability to internalize complex HPC optimisation knowledge and parallel algorithm design patterns. This makes HPC-Coder an appropriate testbed for evaluating whether external structured knowledge retrieval can compensate for these limitations.
+
+== Benchmarking Methodology
+Before introducing retrieval augmentation, we first benchmarked the baseline HPC-Coder model on parallel graph generation tasks in OpenMP and CUDA, derived from the ParEval benchmark suite in order to characterize its strengths and failure modes in HPC code generation.
+
+== Results and Analysis
+
+ The goal of this baseline evaluation was to characterize the capabilities and limitations of a small HPC-specialized language model prior to introducing knowledge graph augmentation.
+
+Our evaluation focused on compilation success, functional correctness, and the quality of generated parallelization strategies. In addition to measuring whether generated programs compiled successfully, we also examined whether the generated implementations demonstrated meaningful parallel execution semantics rather than superficial insertion of OpenMP or CUDA constructs.
+
+#figure(
+  table(
+    columns: (1.1fr, 0.9fr, 1.2fr, 3.5fr),
+    align: (center, center, center, left),
+
+    [Framework],
+    [Pass\@1],
+    [Mean Cycles to Success],
+    [Problem-wise Results],
+
+    [OpenMP],
+    [0.20],
+    [2.7],
+    [
+      edge_count — Success \
+      highest_degree — Validation Error \
+      largest_component — Validation Error \
+      count_components — Validation Error \
+      shortest_path — Compile Error
+    ],
+
+    [CUDA],
+    [0.00],
+    [N/A],
+    [
+      edge_count — Compile Error \
+      highest_degree — Compile Error \
+      largest_component — Compile Error \
+      count_components — Compile Error \
+      shortest_path — Compile Error
+    ],
+  ),
+  caption: [Summary of HPC-Coder-v2-1.3B performance on graph-oriented OpenMP and CUDA workloads.]
+)
 
 
 = Typst Constructs
