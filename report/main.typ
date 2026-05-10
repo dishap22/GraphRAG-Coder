@@ -72,9 +72,9 @@ HPC-Coder is derived from DeepSeek-Coder models #cite(<guo2024deepseekcoderlarge
 We selected the 1.3B parameter variant specifically to study the tradeoff between computational efficiency and domain-specific reasoning capability. Compared to larger frontier models, small HPC-specialized models offer lower inference cost, reduced memory usage, and improved deployability in resource-constrained environments. However, their smaller parameter capacity may limit their ability to internalize complex HPC optimisation knowledge and parallel algorithm design patterns. This makes HPC-Coder an appropriate testbed for evaluating whether external structured knowledge retrieval can compensate for these limitations.
 
 == Benchmarking Methodology
-Before introducing retrieval augmentation, we first benchmarked the baseline HPC-Coder model on parallel graph generation tasks in OpenMP and CUDA, derived from the ParEval benchmark suite in order to characterize its strengths and failure modes in HPC code generation.
+Before introducing retrieval augmentation, we first benchmarked the baseline HPC-Coder model on parallel graph generation tasks in OpenMP and CUDA, derived from the ParEval benchmark suite in order to characterize its strengths and failure modes in HPC code generation. The model was configured to generate up to 5 iterative attempts per problem. However, crucially, the model did not receive detailed error traces or diagnostic feedback—each attempt was generated fresh with only the original problem statement, without information about why previous attempts failed. This baseline reflects the model's intrinsic capabilities without the benefit of explicit error-guided self-correction.
 
-== Results and Analysis
+== Quantitative Results
 
  The goal of this baseline evaluation was to characterize the capabilities and limitations of a small HPC-specialized language model prior to introducing knowledge graph augmentation.
 
@@ -115,6 +115,57 @@ Our evaluation focused on compilation success, functional correctness, and the q
   caption: [Summary of HPC-Coder-v2-1.3B performance on graph-oriented OpenMP and CUDA workloads.]
 )
 
+== Qualitative Analysis of Generated Code
+
+Our analysis of the generated code across multiple attempts reveals nuanced patterns in HPC-Coder's understanding of parallel programming concepts. While the model demonstrates competency in syntactically correct basic parallelization, significant gaps emerge in algorithm comprehension, data race awareness, and framework-specific idioms.
+
+=== OpenMP: Partial Correctness with Race Conditions
+
+The single successful OpenMP case (edge_count) demonstrates that HPC-Coder correctly understands:
+
+- Basic parallel loop directives and their correct application to embarrassingly parallel workloads
+- Reduction clause semantics for aggregation patterns
+- Proper use of `#pragma omp parallel for reduction(+:count)` for thread-safe counting
+
+However, failed OpenMP cases reveal systematic weaknesses:
+
+*Unsafe nested parallelization and data races:* The count_components implementation uses nested `#pragma omp parallel for` directives without synchronization on the shared `visited` vector. Multiple threads can simultaneously check and modify `visited[j]`, causing race conditions that manifest as validation errors. The model appears to treat each parallel loop independently without understanding their interaction.
+
+*Incorrect memory access patterns:* The highest_degree kernel attempts 1D vector indexing on what should be a flattened 2D matrix (`A[i][j]` instead of `A[i*N+j]`). This indicates the model sometimes conflates the logical structure of the data with its physical memory layout, though it correctly uses flat indexing in the successful edge_count case.
+
+*Algorithm semantics misunderstanding:* The shortest_path implementation uses a single parallel loop with atomic updates to a `dist` array, mimicking a Bellman-Ford relaxation. However, the single pass cannot converge to true shortest paths, and races on atomic operations don't guarantee correctness for this algorithm. The model conflates synchronization primitives with algorithmic correctness.
+
+=== CUDA: Fundamental Semantic Gaps
+
+The complete failure rate for CUDA code reveals deeper misunderstandings. Unlike OpenMP errors (which pass syntax validation but fail correctness tests), CUDA implementations often fail at compile-time, suggesting ill-formed kernels. More concerning are the semantic misunderstandings evident in code that would compile:
+
+*Algorithmic inversion:* The component counting kernel assumes that adjacency matrix entries encode component IDs (`int componentId = A[idx]`), inverting the relationship between data and algorithm. This represents a fundamental confusion about the problem's input specification.
+
+*Oversimplified problem solutions:* The shortest_path kernel counts direct edges between source and destination, conflating the existence of a path with its length. The largest_component kernel only examines a single row of the adjacency matrix, interpreting the 2D graph structure as a 1D sequence.
+
+*Memory synchronization opacity:* While kernels use atomicAdd correctly for syntax, they lack the conceptual scaffolding for algorithms requiring barrier synchronization or multi-step reductions (e.g., finding connected components via BFS/DFS requires global memory coherence across kernel launches, which the model doesn't express).
+
+=== Common Failure Modes and Model Limitations
+
+Several patterns emerge across both frameworks:
+
+1. *Parallelization-as-syntax:* The model treats `#pragma` directives and `__global__` keywords as surface-level syntax to insert rather than semantic directives that constrain execution. This is evident in over-nested OpenMP loops and atomicAdd misuse that doesn't ensure algorithm correctness.
+
+2. *Memory model incompleteness:* For OpenMP, the model fails to reason about thread-safe access patterns. For CUDA, it omits host-device memory transfers, kernel grid configuration, and the fact that GPU kernels cannot perform dynamic graph traversal without inter-kernel communication.
+
+3. *Graph algorithm specialization:* Graph algorithms inherently require complex control flow (DFS/BFS, reachability analysis, component labeling). HPC-Coder's training data, while HPC-focused, may not adequately represent graph-specific parallel patterns, leading to oversimplified solutions that fail for sparse graph workloads.
+
+4. *Framework idiom gaps:* OpenMP patterns like `#pragma omp critical` sections and lock-based synchronization appear inconsistently across attempts, and CUDA patterns like `__syncthreads()`, stream-based pipeline concurrency, and host-side batching are absent entirely. The model appears to have learned some idioms but not their consistent application.
+
+=== Implications for Knowledge Graph Augmentation
+
+These observations suggest that knowledge graph augmentation should specifically target:
+
+- *Graph algorithm patterns:* Explicit retrieval of DFS/BFS templates, connected component algorithms, and traversal patterns
+- *Synchronization correctness:* Retrieved examples showing when atomic operations suffice vs. when barriers or locks are necessary
+- *Memory model semantics:* Documentation of GPU memory hierarchies, host-device communication, and the implications for algorithm design
+
+The baseline results indicate that while HPC-Coder has foundational parallel programming knowledge, it lacks the domain specialization for graph workloads.
 
 = Typst Constructs
 
