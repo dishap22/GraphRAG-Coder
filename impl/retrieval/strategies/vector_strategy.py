@@ -21,12 +21,13 @@ class VectorRetrievalStrategy(RetrievalStrategy):
             
         query_embedding = self.model.encode(query).tolist()
         
-        # Using elementId(node) instead of id(node)
         vector_cypher = """
-        CALL db.index.vector.queryNodes('algorithm_embeddings', $top_k, $query_embedding) YIELD node, score
+        MATCH (node)
+        SEARCH node IN (VECTOR INDEX algorithm_embeddings FOR $query_embedding LIMIT $top_k) SCORE AS score
         RETURN elementId(node) as id, labels(node) as labels, properties(node) as properties, score
         UNION
-        CALL db.index.vector.queryNodes('variant_embeddings', $top_k, $query_embedding) YIELD node, score
+        MATCH (node)
+        SEARCH node IN (VECTOR INDEX variant_embeddings FOR $query_embedding LIMIT $top_k) SCORE AS score
         RETURN elementId(node) as id, labels(node) as labels, properties(node) as properties, score
         ORDER BY score DESC LIMIT $top_k
         """
