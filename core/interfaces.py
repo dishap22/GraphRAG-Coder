@@ -1,5 +1,16 @@
 from abc import ABC, abstractmethod
 from typing import List, Dict, Any, Optional
+from dataclasses import dataclass, field
+
+@dataclass
+class GraphNode:
+    """
+    Represents a node retrieved from the knowledge graph.
+    """
+    id: str
+    labels: List[str]
+    properties: Dict[str, Any]
+    score: float = 1.0
 
 class GenerationModel(ABC):
     """
@@ -38,5 +49,47 @@ class Retriever(ABC):
         Retrieve relevant information based on the query.
         :param query: The search query, often derived from the prompt or task description.
         :return: Context as a formatted string.
+        """
+        pass
+
+class RetrievalStrategy(ABC):
+    """
+    Interface for a specific retrieval strategy (e.g., Vector, Cypher).
+    """
+    @abstractmethod
+    def retrieve(self, query: str, driver: Any) -> List[GraphNode]:
+        """
+        Retrieve nodes using this strategy.
+        :param query: The search query.
+        :param driver: The database driver/connection.
+        :return: A list of retrieved GraphNodes.
+        """
+        pass
+
+class Pruner(ABC):
+    """
+    Interface for pruning/filtering retrieved nodes.
+    """
+    @abstractmethod
+    def prune(self, nodes: List[GraphNode], query: str) -> List[GraphNode]:
+        """
+        Prune a list of nodes based on a specific criteria.
+        :param nodes: The retrieved nodes.
+        :param query: The original search query.
+        :return: A pruned list of GraphNodes.
+        """
+        pass
+
+class Reranker(ABC):
+    """
+    Interface for reranking retrieved nodes.
+    """
+    @abstractmethod
+    def rerank(self, nodes: List[GraphNode], query: str) -> List[GraphNode]:
+        """
+        Rerank a list of nodes based on their relevance to the query.
+        :param nodes: The retrieved nodes.
+        :param query: The original search query.
+        :return: A reranked list of GraphNodes.
         """
         pass

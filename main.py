@@ -5,7 +5,7 @@ import json
 from dotenv import load_dotenv
 from core.pipeline import Pipeline
 from impl.models.hpc_coder import HPCCoder
-from impl.retrievers.neo4j_retriever import Neo4jRetriever
+from impl.retrieval.neo4j_retriever import Neo4jRetriever
 
 # Load environment variables at startup
 load_dotenv()
