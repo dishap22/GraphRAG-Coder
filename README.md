@@ -82,6 +82,13 @@ CALL apoc.export.cypher.all("graph.cypher", {
 });
 ```
 
+Note: This requires the following steps:
+- Stop the database instance
+- Open the database folder
+- Inside the `conf` directory, create or modify `apoc.conf` to include `apoc.export.file.enabled=true`
+- Restart the database instance
+- After running the command, the exported `graph.cypher` can be found in the `import` folder in the database folder
+
 3. To show the graph's schema:
 
 ```cypher

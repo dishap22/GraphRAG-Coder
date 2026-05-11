@@ -1,4 +1,4 @@
-# Knowledge Graph Schema
+# [OUTDATED - Need to Update] Knowledge Graph Schema
 
 This document defines the structure and property requirements for the parallel graph knowledge graph.
 

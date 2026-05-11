@@ -1,7 +1,9 @@
 relType,propertyName,propertyTypes,mandatory
 :`IMPLEMENTS`,null,null,false
+:`PROVIDES`,null,null,false
 :`USES`,null,null,false
 :`HAS_VARIANT`,null,null,false
+:`USES_STRUCTURE`,null,null,false
 :`DEFINES`,null,null,false
 :`HAS_REPRESENTATION`,null,null,false
 :`APPLIES_TO`,null,null,false
@@ -13,6 +15,5 @@ relType,propertyName,propertyTypes,mandatory
 :`USES_OPTIMIZATION`,null,null,false
 :`PROPOSES`,null,null,false
 :`EVALUATES`,null,null,false
-:`USES_DATASET`,null,null,false
 :`IMPLEMENTATION_OF`,null,null,false
 :`PART_OF`,null,null,false
