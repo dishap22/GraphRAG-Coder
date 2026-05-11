@@ -15,9 +15,9 @@ class Neo4jRetriever(Retriever):
         # self.uri = uri or os.getenv("NEO4J_URI", "neo4j://localhost:7687")
         # self.user = user or os.getenv("NEO4J_USER", "neo4j")
         # self.password = password or os.getenv("NEO4J_PASSWORD", "password")
-        self.uri = uri or os.getenv("NEO4J_URI", "neo4j://127.0.0.1:7687")
-        self.user = user or os.getenv("NEO4J_USER", "neo4j")
-        self.password = password or os.getenv("NEO4J_PASSWORD", "Matilda+10")
+        self.uri = uri or os.getenv("NEO4J_URI", "neo4j+s://8d8a8f52.databases.neo4j.io")
+        self.user = user or os.getenv("NEO4J_USER", "8d8a8f52")
+        self.password = password or os.getenv("NEO4J_PASSWORD", "k_MF8N4D-FMX3jR08x8EvJZLBjzf8q9x2h44KQpYIeE")
         
         print(f"Initializing Neo4jRetriever (connecting to {self.uri})")
         try:
