@@ -32,3 +32,6 @@ logs/
 temp.cpp
 out.txt
 info.pdf
+
+
+benchmark.config.yaml
