@@ -1,83 +1,92 @@
-# [OUTDATED - Need to Update] Knowledge Graph Schema
+# Knowledge Graph Schema
 
-This document defines the structure and property requirements for the parallel graph knowledge graph.
-
-## Node Types and Properties
-
-| Node Label | Property | Type | Mandatory |
-| :--- | :--- | :--- | :--- |
-| `Framework` | `name` | STRING | Yes |
-| | `language` | STRING | Yes |
-| | `repository_url` | STRING | Yes |
-| | `paper_reference` | STRING | Yes |
-| `DataStructure` | `directed` | BOOLEAN | Yes |
-| | `memory_layout` | STRING | Yes |
-| | `representation_type` | STRING | Yes |
-| | `format` | STRING | Yes |
-| | `weighted` | BOOLEAN | Yes |
-| `Abstraction` | `name` | STRING | Yes |
-| | `callback_signature` | STRING | Yes |
-| | `description` | STRING | Yes |
-| | `parameters` | STRING | Yes |
-| `Algorithm` | `name` | STRING | Yes |
-| | `description` | STRING | Yes |
-| | `complexity` | STRING | Yes |
-| | `category` | STRING | Yes |
-| `AlgorithmVariant` | `applicability_conditions` | STRING | Yes |
-| | `variant_name` | STRING | Yes |
-| | `key_idea` | STRING | Yes |
-| `AlgorithmFunction` | `side_effects` | STRING | Yes |
-| | `signature` | STRING | Yes |
-| | `purpose` | STRING | Yes |
-| `Optimization` | `description` | STRING | Yes |
-| | `trigger_condition` | STRING | Yes |
-| | `overhead` | STRING | Yes |
-| | `benefit` | STRING | Yes |
-| `Dataset` | `directed` | BOOLEAN | Yes |
-| | `nodes` | INTEGER | Yes |
-| | `source` | STRING | Yes |
-| | `edges` | INTEGER | Yes |
-| | `graph_type` | STRING | Yes |
-| `Hardware` | `compiler` | STRING | Yes |
-| | `cores` | INTEGER | Yes |
-| | `memory` | STRING | Yes |
-| | `cpu_gpu` | STRING | Yes |
-| | `architecture` | STRING | Yes |
-| `Experiment` | `thread_count` | INTEGER | Yes |
-| | `compiler_flags` | STRING | Yes |
-| `Implementation` | `language` | STRING | Yes |
-| | `repository` | STRING | Yes |
-| | `function_name` | STRING | Yes |
-| | `file_path` | STRING | Yes |
-| `Paper` | `year` | INTEGER | Yes |
-| | `contribution_summary` | STRING | Yes |
-| | `title` | STRING | Yes |
-| | `authors` | LIST<STRING> | Yes |
-| | `doi` | STRING | Yes |
+This document defines the current structure and property requirements for the parallel graph knowledge graph.
 
 ---
 
-## Relationships
+# Node Types and Properties
 
-| Relationship Type | Description |
-| :--- | :--- |
-| `IMPLEMENTS` | Framework or Implementation implements an Algorithm. |
-| `USES` | Framework or Algorithm uses an Abstraction/DataStructure. |
-| `HAS_VARIANT` | Algorithm has a specific Variant. |
-| `DEFINES` | Algorithm defines an AlgorithmFunction. |
-| `HAS_REPRESENTATION` | DataStructure has a specific memory representation. |
-| `APPLIES_TO` | Optimization applies to an Algorithm. |
-| `IMPLEMENTED_IN` | Optimization is implemented in a Framework. |
-| `RUNS_ALGORITHM` | Experiment runs an Algorithm. |
-| `ON_FRAMEWORK` | Experiment is performed on a Framework. |
-| `ON_DATASET` | Experiment uses a Dataset. |
-| `ON_HARDWARE` | Experiment runs on Hardware. |
-| `USES_OPTIMIZATION` | Experiment uses an Optimization. |
-| `PROPOSES` | Paper/Framework proposes an Algorithm/Abstraction/Optimization. |
-| `EVALUATES` | Paper/Framework evaluates an Algorithm/Dataset. |
-| `USES_DATASET` | Paper/Framework uses a Dataset. |
-| `IMPLEMENTATION_OF` | Implementation code block refers to an AlgorithmFunction. |
-| `PART_OF` | Implementation is part of a Framework. |
+| Node Label          | Property                   | Type                             | Mandatory |
+| :------------------ | :------------------------- | :------------------------------- | :-------- |
+| `Framework`         | `name`                     | `STRING NOT NULL`                | Yes       |
+|                     | `language`                 | `STRING NOT NULL`                | Yes       |
+|                     | `repository_url`           | `STRING NOT NULL`                | Yes       |
+|                     | `paper_reference`          | `STRING NOT NULL`                | Yes       |
+| `DataStructure`     | `directed`                 | `BOOLEAN NOT NULL`               | Yes       |
+|                     | `memory_layout`            | `STRING NOT NULL`                | Yes       |
+|                     | `representation_type`      | `STRING NOT NULL`                | Yes       |
+|                     | `format`                   | `STRING NOT NULL`                | Yes       |
+|                     | `weighted`                 | `BOOLEAN NOT NULL`               | Yes       |
+| `Abstraction`       | `name`                     | `STRING NOT NULL`                | Yes       |
+|                     | `callback_signature`       | `STRING NOT NULL`                | Yes       |
+|                     | `description`              | `STRING NOT NULL`                | Yes       |
+|                     | `parameters`               | `STRING NOT NULL`                | Yes       |
+| `Algorithm`         | `name`                     | `STRING NOT NULL`                | Yes       |
+|                     | `description`              | `STRING NOT NULL`                | Yes       |
+|                     | `complexity`               | `STRING NOT NULL`                | Yes       |
+|                     | `category`                 | `STRING NOT NULL`                | Yes       |
+|                     | `space_complexity`         | `STRING NOT NULL`                | No        |
+|                     | `output`                   | `STRING NOT NULL`                | No        |
+| `AlgorithmVariant`  | `language`                 | `STRING NOT NULL`                | Yes       |
+|                     | `complexity`               | `STRING NOT NULL`                | Yes       |
+|                     | `applicability_conditions` | `STRING NOT NULL`                | Yes       |
+|                     | `variant_name`             | `STRING NOT NULL`                | Yes       |
+|                     | `key_idea`                 | `STRING NOT NULL`                | Yes       |
+|                     | `code_snippet`             | `STRING NOT NULL`                | Yes       |
+| `AlgorithmFunction` | `side_effects`             | `STRING NOT NULL`                | Yes       |
+|                     | `signature`                | `STRING NOT NULL`                | Yes       |
+|                     | `purpose`                  | `STRING NOT NULL`                | Yes       |
+| `Optimization`      | `description`              | `STRING NOT NULL`                | Yes       |
+|                     | `trigger_condition`        | `STRING NOT NULL`                | Yes       |
+|                     | `overhead`                 | `STRING NOT NULL`                | Yes       |
+|                     | `benefit`                  | `STRING NOT NULL`                | Yes       |
+|                     | `example`                  | `STRING NOT NULL`                | No        |
+| `Dataset`           | `directed`                 | `BOOLEAN NOT NULL`               | Yes       |
+|                     | `nodes`                    | `INTEGER NOT NULL`               | Yes       |
+|                     | `source`                   | `STRING NOT NULL`                | Yes       |
+|                     | `edges`                    | `INTEGER NOT NULL`               | Yes       |
+|                     | `graph_type`               | `STRING NOT NULL`                | Yes       |
+| `Hardware`          | `compiler`                 | `STRING NOT NULL`                | Yes       |
+|                     | `cores`                    | `INTEGER NOT NULL`               | Yes       |
+|                     | `memory`                   | `STRING NOT NULL`                | Yes       |
+|                     | `cpu_gpu`                  | `STRING NOT NULL`                | Yes       |
+|                     | `architecture`             | `STRING NOT NULL`                | Yes       |
+| `Experiment`        | `thread_count`             | `INTEGER NOT NULL`               | Yes       |
+|                     | `compiler_flags`           | `STRING NOT NULL`                | Yes       |
+| `Implementation`    | `language`                 | `STRING NOT NULL`                | Yes       |
+|                     | `repository`               | `STRING NOT NULL`                | Yes       |
+|                     | `function_name`            | `STRING NOT NULL`                | Yes       |
+|                     | `file_path`                | `STRING NOT NULL`                | Yes       |
+| `Paper`             | `year`                     | `INTEGER NOT NULL`               | Yes       |
+|                     | `contribution_summary`     | `STRING NOT NULL`                | Yes       |
+|                     | `title`                    | `STRING NOT NULL`                | Yes       |
+|                     | `authors`                  | `LIST<STRING NOT NULL> NOT NULL` | Yes       |
+|                     | `doi`                      | `STRING NOT NULL`                | Yes       |
+
+---
+
+# Relationships
+
+| Relationship Type    | Description                                                               |
+| :------------------- | :------------------------------------------------------------------------ |
+| `IMPLEMENTS`         | A framework or implementation implements an algorithm.                    |
+| `PROVIDES`           | A framework provides an abstraction or interface.                         |
+| `USES`               | A framework, algorithm, or abstraction uses another entity.               |
+| `HAS_VARIANT`        | An algorithm has one or more variants.                                    |
+| `USES_STRUCTURE`     | An algorithm or abstraction uses a data structure.                        |
+| `DEFINES`            | An algorithm defines an algorithm function.                               |
+| `HAS_REPRESENTATION` | A data structure has a specific representation.                           |
+| `APPLIES_TO`         | An optimization applies to an algorithm or algorithm variant.             |
+| `IMPLEMENTED_IN`     | An optimization is implemented in a framework.                            |
+| `RUNS_ALGORITHM`     | An experiment executes an algorithm.                                      |
+| `ON_FRAMEWORK`       | An experiment is performed on a framework.                                |
+| `ON_DATASET`         | An experiment uses a dataset.                                             |
+| `ON_HARDWARE`        | An experiment runs on hardware.                                           |
+| `USES_OPTIMIZATION`  | An experiment uses an optimization.                                       |
+| `PROPOSES`           | A paper or framework proposes an algorithm, abstraction, or optimization. |
+| `EVALUATES`          | A paper or framework evaluates an algorithm or dataset.                   |
+| `IMPLEMENTATION_OF`  | An implementation corresponds to a specific algorithm function.           |
+| `PART_OF`            | An implementation is part of a framework.                                 |
 
 ---
 
