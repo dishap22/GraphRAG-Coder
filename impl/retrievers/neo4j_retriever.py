@@ -11,10 +11,13 @@ class Neo4jRetriever(Retriever):
     """
     def __init__(self, uri: str = None, user: str = None, password: str = None):
         load_dotenv()
-        # Fallback to env vars, then to defaults
-        self.uri = uri or os.getenv("NEO4J_URI", "neo4j://localhost:7687")
+        # # Fallback to env vars, then to defaults
+        # self.uri = uri or os.getenv("NEO4J_URI", "neo4j://localhost:7687")
+        # self.user = user or os.getenv("NEO4J_USER", "neo4j")
+        # self.password = password or os.getenv("NEO4J_PASSWORD", "password")
+        self.uri = uri or os.getenv("NEO4J_URI", "neo4j://127.0.0.1:7687")
         self.user = user or os.getenv("NEO4J_USER", "neo4j")
-        self.password = password or os.getenv("NEO4J_PASSWORD", "password")
+        self.password = password or os.getenv("NEO4J_PASSWORD", "Matilda+10")
         
         print(f"Initializing Neo4jRetriever (connecting to {self.uri})")
         try:
