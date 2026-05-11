@@ -102,6 +102,8 @@ CALL db.schema.relTypeProperties();
 
 ## Compiling the Report
 
+First install the typst compiler by following the instructions at https://typst.app/open-source/
+
 ```bash
 cd report
 typst compile main.typ
