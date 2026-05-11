@@ -2,7 +2,6 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-.env
 
 # Virtual environments
 .venv/
@@ -31,3 +30,4 @@ logs/
 # Temporary Files
 temp.cpp
 out.txt
+info.pdf
