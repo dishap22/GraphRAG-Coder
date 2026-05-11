@@ -11,6 +11,7 @@ class GraphNode:
     labels: List[str]
     properties: Dict[str, Any]
     score: float = 1.0
+    retrieval_metadata: Dict[str, Any] = field(default_factory=dict)
 
 class GenerationModel(ABC):
     """

@@ -5,6 +5,8 @@ from dotenv import load_dotenv
 
 from core.interfaces import Retriever, RetrievalStrategy, Pruner, Reranker, GraphNode
 from impl.retrieval.strategies.cypher_strategy import CypherRetrievalStrategy
+from impl.retrieval.strategies.hybrid_strategy import HybridRetrievalStrategy
+from impl.retrieval.strategies.vector_strategy import VectorRetrievalStrategy
 
 class Neo4jRetriever(Retriever):
     """
@@ -24,7 +26,12 @@ class Neo4jRetriever(Retriever):
         self.user = user or os.getenv("NEO4J_USER", "neo4j")
         self.password = password or os.getenv("NEO4J_PASSWORD", "password")
         
-        self.strategies = strategies if strategies is not None else [CypherRetrievalStrategy()]
+        self.strategies = strategies if strategies is not None else [
+            HybridRetrievalStrategy(
+                vector_strategy=VectorRetrievalStrategy(),
+                cypher_strategy=CypherRetrievalStrategy()
+            )
+        ]
         self.pruners = pruners if pruners is not None else []
         self.reranker = reranker
         

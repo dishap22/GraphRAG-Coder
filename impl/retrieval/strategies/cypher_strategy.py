@@ -4,7 +4,8 @@ from core.interfaces import RetrievalStrategy, GraphNode
 class CypherRetrievalStrategy(RetrievalStrategy):
     """
     Retrieves nodes from Neo4j using a specific Cypher query.
-    This provides high precision based on structured relationships or keyword matching.
+    This provides high precision based on structured relationships or keyword matching,
+    with a dynamic heuristic scoring system.
     """
     
     def retrieve(self, query: str, driver: Any) -> List[GraphNode]:
@@ -14,11 +15,21 @@ class CypherRetrievalStrategy(RetrievalStrategy):
             
         cypher_query = """
         MATCH (n)
-        WHERE n.name IS NOT NULL AND (
-            toLower($query_text) CONTAINS toLower(n.name) OR
-            (n:Abstraction AND ($query_text CONTAINS 'parallel' OR $query_text CONTAINS 'graph' OR $query_text CONTAINS 'ligra'))
-        )
-        RETURN elementId(n) as element_id, labels(n) as labels, properties(n) as properties
+        WHERE n.name IS NOT NULL
+        WITH n,
+             toLower(n.name) AS node_name,
+             toLower($query_text) AS q
+        WITH n, node_name, q,
+             CASE
+                 WHEN q = node_name THEN 1.0
+                 WHEN q CONTAINS node_name OR node_name CONTAINS q THEN 0.8
+                 WHEN 'Abstraction' IN labels(n) AND (q CONTAINS 'parallel' OR q CONTAINS 'graph' OR q CONTAINS 'ligra') THEN 0.6
+                 WHEN n.description IS NOT NULL AND toLower(n.description) CONTAINS q THEN 0.5
+                 ELSE 0.0
+             END AS score
+        WHERE score > 0.0
+        RETURN elementId(n) as id, labels(n) as labels, properties(n) as properties, score
+        ORDER BY score DESC
         LIMIT 10
         """
         
@@ -29,18 +40,17 @@ class CypherRetrievalStrategy(RetrievalStrategy):
                 records = list(result)
                 
                 for record in records:
-                    # elementId is available in Neo4j 5+. Fallback to string representation of identity if needed, 
-                    # but typically element_id is safest if present. If not, use 'name'.
-                    node_id = record.get("element_id", record["properties"].get("name", "unknown_id"))
+                    node_id = record["id"]
                     labels = record["labels"]
                     properties = record["properties"]
+                    score = record["score"]
                     
                     # Create a GraphNode
                     node = GraphNode(
                         id=str(node_id),
                         labels=labels,
                         properties=properties,
-                        score=1.0 # Default score
+                        score=float(score)
                     )
                     retrieved_nodes.append(node)
                     
