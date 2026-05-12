@@ -380,3 +380,85 @@ Notably, `largest_component` in CUDA eventually succeeded after 4 cycles, but do
 `count_components` in CUDA also continued to fail at compile time, despite Connected Components being present in the knowledge graph. This points to a retrieval or context-injection issue rather than a gap in graph coverage — the relevant node exists but its context is apparently not surfacing the multi-kernel coordination patterns required for a correct CUDA implementation.
 
 `highest_degree` in CUDA moved from a compile error to a validation error. The kernel now compiles and runs, which is a meaningful structural improvement, but the result is incorrect. The knowledge graph does not currently model degree-computation or reduction patterns explicitly, which likely explains the remaining gap.
+
+= Results: Hybrid Encoding RAG
+
+The hybrid encoding approach combines graph-traversal retrieval with dense vector embeddings, augmenting the structured Cypher context with semantically similar code snippets retrieved via embedding similarity. This addresses a limitation of pure graph traversal — that relevant context may exist in the graph but not be reachable through fixed relationship paths — by allowing fuzzy matching over node properties and code snippets.
+
+== Quantitative Results
+
+#figure(
+  table(
+    columns: (1.1fr, 0.9fr, 1.2fr, 3.5fr),
+    align: (center, center, center, left),
+
+    [Framework],
+    [Pass\@1],
+    [Mean Cycles to Success],
+    [Problem-wise Results],
+
+    [OpenMP],
+    [0.60],
+    [1.0],
+    [
+      count_components — Success (1 cycle) \
+      edge_count — Success (1 cycle) \
+      highest_degree — Success (1 cycle) \
+      shortest_path — Success (4 cycles, Pass\@1 = 0) \
+      largest_component — Compile Error
+    ],
+
+    [CUDA],
+    [0.20],
+    [—],
+    [
+      shortest_path — Success (1 cycle) \
+      edge_count — Success (2 cycles, Pass\@1 = 0) \
+      largest_component — Success (4 cycles, Pass\@1 = 0) \
+      count_components — Validation Error \
+      highest_degree — Validation Error
+    ],
+  ),
+  caption: [Performance of HPC-Coder augmented with hybrid encoding RAG on OpenMP and CUDA graph workloads.]
+)
+
+#figure(
+  table(
+    columns: (1.3fr, 1fr, 1fr, 1fr, 1fr),
+    align: (left, center, center, center, center),
+
+    [*Problem*], [*Graph-Trav. OMP*], [*Hybrid OMP*], [*Graph-Trav. CUDA*], [*Hybrid CUDA*],
+
+    [count_components], [*Success*],     [*Success*],        [Compile Error],    [Validation Error],
+    [edge_count],       [*Success*],     [*Success*],        [*Success*],        [Success (2 cyc.)],
+    [highest_degree],   [*Success*],     [*Success*],        [Validation Error], [Validation Error],
+    [largest_component],[Compile Error], [Compile Error],    [Success (4 cyc.)], [Success (4 cyc.)],
+    [shortest_path],    [Compile Error], [Success (4 cyc.)], [Validation Error], [*Success*],
+  ),
+  caption: [Per-problem comparison of graph-traversal RAG vs. hybrid encoding RAG. Bold denotes Pass\@1 = 1.]
+)
+
+#figure(
+  table(
+    columns: (2fr, 1fr, 1fr, 1fr),
+    align: (left, center, center, center),
+
+    [*Metric*], [*Baseline*], [*Graph-Trav. RAG*], [*Hybrid RAG*],
+
+    [OpenMP Pass\@1],         [0.20], [0.60], [*0.60*],
+    [CUDA Pass\@1],           [0.00], [0.20], [*0.20*],
+    [Combined Pass\@1],       [0.10], [0.40], [*0.40*],
+    [OpenMP Compile Errors],  [1/5],  [2/5],  [1/5],
+    [CUDA Compile Errors],    [5/5],  [1/5],  [0/5],
+    [CUDA Validation Errors], [0/5],  [2/5],  [2/5],
+  ),
+  caption: [Aggregate metrics across all three configurations.]
+)
+
+== Analysis
+
+*What improved.* The most notable gain from hybrid encoding is the resolution of `shortest_path` in CUDA, which now succeeds on the first attempt (Pass\@1 = 1). This is the only problem that failed under graph-traversal RAG despite a relevant algorithm node (Bellman-Ford) being present in the graph — suggesting that embedding-based retrieval was able to surface more actionable implementation context that pure Cypher traversal missed. In OpenMP, `shortest_path` also eventually succeeded (cycle 4), though not within Pass\@1. Across CUDA, compile errors dropped to 0/5, meaning every generated kernel now at least compiles and executes — a meaningful structural improvement over both the baseline and graph-traversal RAG.
+
+*What did not improve.* Pass\@1 scores are unchanged from the graph-traversal RAG run (OpenMP 0.60, CUDA 0.20, combined 0.40), indicating that hybrid encoding did not push any additional problems into first-attempt correctness. In CUDA, `count_components` regressed from a compile error to a validation error — the kernel now runs but produces wrong results. While this reflects the same compile-error-to-validation-error progression seen in earlier iterations, it also means connected-component detection has not been solved correctly in CUDA across any configuration. `highest_degree` in CUDA remains a persistent validation error across all three runs, consistent with the absence of explicit degree-reduction patterns in the knowledge graph regardless of retrieval strategy.
+
+`edge_count` in CUDA, previously a Pass\@1 success under graph-traversal RAG, now requires 2 cycles — a minor regression, though it still ultimately succeeds.
