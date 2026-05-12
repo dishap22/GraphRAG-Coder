@@ -317,7 +317,7 @@ where $w_"vec" = 0.75$ and $w_"str" = 0.25$ balance semantic and structural sign
 == Flow-Based Context Pruning
 To manage the strict context window constraints of SLMs, we implement a flow-based pruning module inspired by the PathRAG framework #cite(<chen2025pathragpruninggraphbasedretrieval>). Naive retrieval often introduces noise that degrades code generation accuracy; research indicates that path-centric pruning can reduce token consumption while improving logical coherence #cite(<chen2025pathragpruninggraphbasedretrieval>).
 
-The flow-based pruning module treats the knowledge graph as a diffusion system, utilizing a Personalized PageRank (PPR) formulation to propagate a "resource" score from the initial seed nodes ($R_0$) across the relational neighborhood. The resource vector at iteration $k+1$ is calculated as:
+The flow-based pruning module treats the knowledge graph as a diffusion system, utilizing a Personalized PageRank (PPR) formulation #cite(<334>) to propagate a "resource" score from the initial seed nodes ($R_0$) across the relational neighborhood. The resource vector at iteration $k+1$ is calculated as:
 $ R_{k+1} = alpha dot W dot R_k + (1 - alpha) dot R_0 $
 where $alpha=0.85$ is the damping factor, and $W$ is the row-normalized transition matrix. The matrix $W$ is weighted by relationship importance (e.g., `CITES`, `USES_STRUCTURE`, `APPLIES_TO`), ensuring that resource flow follows the most critical architectural dependencies. Nodes whose final scores fall below a threshold (set to $0.01$) are pruned, resulting in a high-density subgraph that preserves the logical backbone of the HPC algorithm while discarding irrelevant entities.
 
