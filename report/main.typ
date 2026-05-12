@@ -295,11 +295,15 @@ RETURN o.description, o.trigger_condition, o.overhead,
 
 These queries demonstrate that the graph can surface not just code but the surrounding decision context — when to use a construct, what it costs, and what it buys — which is the level of specificity required to correct the failure modes observed in the baseline evaluation.
 
-= Results: Graph-Traversal RAG (Without Embedding)
+= Methodology
+
+= Results and Ablations
+
+== Keyword-Based Semantic Retrieval
 
 As a first step toward full knowledge-graph-augmented generation, we evaluated a retrieval strategy that queries the Neo4j knowledge graph directly using structured Cypher traversals, without any dense embedding or vector-similarity search. Context is injected into the prompt by traversing from the target algorithm node through its variant, synchronization, and data-structure neighbours. This approach tests whether the relational structure of the graph alone — independent of semantic similarity scoring — is sufficient to improve generation quality.
 
-== Quantitative Results
+=== Quantitative Results
 
 #figure(
   table(
@@ -333,7 +337,7 @@ As a first step toward full knowledge-graph-augmented generation, we evaluated a
       shortest_path — Validation Error
     ],
   ),
-  caption: [Performance of HPC-Coder augmented with graph-traversal RAG (no embedding) on OpenMP and CUDA graph workloads.]
+  caption: [Performance of HPC-Coder augmented with keyword-based semantic retrieval on OpenMP and CUDA graph workloads.]
 )
 
 #figure(
@@ -349,7 +353,7 @@ As a first step toward full knowledge-graph-augmented generation, we evaluated a
     [largest_component],[Validation Error], [Compile Error], [Compile Error], [*Success*],
     [shortest_path],    [Compile Error],    [Compile Error], [Compile Error], [Validation Error],
   ),
-  caption: [Per-problem comparison of baseline vs. graph-traversal RAG outcomes.]
+  caption: [Per-problem comparison of baseline vs. keyword-based semantic retrieval outcomes.]
 )
 
 #figure(
@@ -357,7 +361,7 @@ As a first step toward full knowledge-graph-augmented generation, we evaluated a
     columns: (2fr, 1fr, 1fr),
     align: (left, center, center),
 
-    [*Metric*], [*Baseline*], [*Graph-Traversal RAG*],
+    [*Metric*], [*Baseline*], [*Keyword-Based Semantic Retrieval*],
 
     [OpenMP Pass\@1],           [0.20], [*0.60*],
     [CUDA Pass\@1],             [0.00], [*0.20*],
@@ -366,10 +370,10 @@ As a first step toward full knowledge-graph-augmented generation, we evaluated a
     [CUDA Compile Errors],      [5/5],  [1/5],
     [CUDA Validation Errors],   [0/5],  [2/5],
   ),
-  caption: [Aggregate metrics comparing baseline and graph-traversal RAG performance.]
+  caption: [Aggregate metrics comparing baseline and keyword-based semantic retrieval performance.]
 )
 
-== Analysis
+=== Analysis
 
 *What improved.* The structured retrieval context produced substantial gains across both frameworks. OpenMP Pass\@1 tripled from 0.20 to 0.60, and all three successes were achieved on the first generation attempt — indicating that the injected BFS variant and synchronization context was sufficient to correct the race conditions and memory indexing errors that plagued the baseline. In CUDA, compile errors dropped from 5/5 to 1/5, and one problem (`edge_count`) succeeded on the first attempt, bringing CUDA Pass\@1 from 0.00 to 0.20. The knowledge graph context appears to have given the model the scaffolding it needed for host-device memory management and kernel launch syntax, which were the dominant compile-time failure modes in the baseline.
 
@@ -381,11 +385,11 @@ Notably, `largest_component` in CUDA eventually succeeded after 4 cycles, but do
 
 `highest_degree` in CUDA moved from a compile error to a validation error. The kernel now compiles and runs, which is a meaningful structural improvement, but the result is incorrect. The knowledge graph does not currently model degree-computation or reduction patterns explicitly, which likely explains the remaining gap.
 
-= Results: Hybrid Encoding RAG
+== Hybrid Syntactic + Semantic Retrieval
 
-The hybrid encoding approach combines graph-traversal retrieval with dense vector embeddings, augmenting the structured Cypher context with semantically similar code snippets retrieved via embedding similarity. This addresses a limitation of pure graph traversal — that relevant context may exist in the graph but not be reachable through fixed relationship paths — by allowing fuzzy matching over node properties and code snippets.
+The hybrid encoding approach combines keyword-based semantic retrieval with dense vector embeddings, augmenting the structured Cypher context with semantically similar code snippets retrieved via embedding similarity. This addresses a limitation of pure graph traversal — that relevant context may exist in the graph but not be reachable through fixed relationship paths — by allowing fuzzy matching over node properties and code snippets.
 
-== Quantitative Results
+=== Quantitative Results
 
 #figure(
   table(
@@ -419,7 +423,7 @@ The hybrid encoding approach combines graph-traversal retrieval with dense vecto
       highest_degree — Validation Error
     ],
   ),
-  caption: [Performance of HPC-Coder augmented with hybrid encoding RAG on OpenMP and CUDA graph workloads.]
+  caption: [Performance of HPC-Coder augmented with hybrid syntactic + semantic retrieval on OpenMP and CUDA graph workloads.]
 )
 
 #figure(
@@ -435,7 +439,7 @@ The hybrid encoding approach combines graph-traversal retrieval with dense vecto
     [largest_component],[Compile Error], [Compile Error],    [*Success* (4 cyc.)], [*Success* (4 cyc.)],
     [shortest_path],    [Compile Error], [*Success* (4 cyc.)], [Validation Error], [*Success*],
   ),
-  caption: [Per-problem comparison of graph-traversal RAG vs. hybrid encoding RAG. Bold denotes Pass\@1 = 1.]
+  caption: [Per-problem comparison of keyword-based semantic retrieval vs. hybrid syntactic + semantic retrieval. Bold denotes Pass\@1 = 1.]
 )
 
 #figure(
@@ -455,19 +459,19 @@ The hybrid encoding approach combines graph-traversal retrieval with dense vecto
   caption: [Aggregate metrics across all three configurations.]
 )
 
-== Analysis
+=== Analysis
 
-*What improved.* The most notable gain from hybrid encoding is the resolution of `shortest_path` in CUDA, which now succeeds on the first attempt (Pass\@1 = 1). This is the only problem that failed under graph-traversal RAG despite a relevant algorithm node (Bellman-Ford) being present in the graph — suggesting that embedding-based retrieval was able to surface more actionable implementation context that pure Cypher traversal missed. In OpenMP, `shortest_path` also eventually succeeded (cycle 4), though not within Pass\@1. Across CUDA, compile errors dropped to 0/5, meaning every generated kernel now at least compiles and executes — a meaningful structural improvement over both the baseline and graph-traversal RAG.
+*What improved.* The most notable gain from hybrid encoding is the resolution of `shortest_path` in CUDA, which now succeeds on the first attempt (Pass\@1 = 1). This is the only problem that failed under keyword-based semantic retrieval despite a relevant algorithm node (Bellman-Ford) being present in the graph — suggesting that embedding-based retrieval was able to surface more actionable implementation context that pure Cypher traversal missed. In OpenMP, `shortest_path` also eventually succeeded (cycle 4), though not within Pass\@1. Across CUDA, compile errors dropped to 0/5, meaning every generated kernel now at least compiles and executes — a meaningful structural improvement over both the baseline and keyword-based semantic retrieval.
 
-*What did not improve.* Pass\@1 scores are unchanged from the graph-traversal RAG run (OpenMP 0.60, CUDA 0.20, combined 0.40), indicating that hybrid encoding did not push any additional problems into first-attempt correctness. In CUDA, `count_components` regressed from a compile error to a validation error — the kernel now runs but produces wrong results. While this reflects the same compile-error-to-validation-error progression seen in earlier iterations, it also means connected-component detection has not been solved correctly in CUDA across any configuration. `highest_degree` in CUDA remains a persistent validation error across all three runs, consistent with the absence of explicit degree-reduction patterns in the knowledge graph regardless of retrieval strategy.
+*What did not improve.* Pass\@1 scores are unchanged from the keyword-based semantic retrieval run (OpenMP 0.60, CUDA 0.20, combined 0.40), indicating that hybrid encoding did not push any additional problems into first-attempt correctness. In CUDA, `count_components` regressed from a compile error to a validation error — the kernel now runs but produces wrong results. While this reflects the same compile-error-to-validation-error progression seen in earlier iterations, it also means connected-component detection has not been solved correctly in CUDA across any configuration. `highest_degree` in CUDA remains a persistent validation error across all three runs, consistent with the absence of explicit degree-reduction patterns in the knowledge graph regardless of retrieval strategy.
 
-`edge_count` in CUDA, previously a Pass\@1 success under graph-traversal RAG, now requires 2 cycles — a minor regression, though it still ultimately succeeds.
+`edge_count` in CUDA, previously a Pass\@1 success under keyword-based semantic retrieval, now requires 2 cycles — a minor regression, though it still ultimately succeeds.
 
-= Results: Hybrid Encoding + PathRAG Pruning
+= Results: Hybrid Retrieval + PathRAG-Inspired Pruning
 
 This configuration extends hybrid encoding with a flow-based graph pruning step applied after retrieval. Rather than injecting all retrieved nodes into the prompt, the pruner scores and filters them using iterative resource propagation, retaining only nodes above a relevance threshold. The goal is to reduce prompt noise from tangentially related context that may have been retrieved by the embedding search but is not structurally close to the query.
 
-== Quantitative Results
+=== Quantitative Results
 
 #figure(
   table(
@@ -501,7 +505,7 @@ This configuration extends hybrid encoding with a flow-based graph pruning step 
       largest_component --- Validation Error
     ],
   ),
-  caption: [Performance of HPC-Coder augmented with hybrid encoding and PathRAG pruning.]
+  caption: [Performance of HPC-Coder augmented with hybrid retrieval and PathRAG-Inspired pruning.]
 )
 
 #figure(
@@ -517,7 +521,7 @@ This configuration extends hybrid encoding with a flow-based graph pruning step 
     [largest_component],[Compile Error],    [*Success* (5 cyc.)], [*Success* (4 cyc.)], [Validation Error],
     [shortest_path],    [*Success* (4 cyc.)], [*Success* (5 cyc.)], [*Success*],        [*Success* (3 cyc.)],
   ),
-  caption: [Per-problem comparison of hybrid encoding RAG vs. hybrid + pruning. Bold denotes Pass\@1 = 1.]
+  caption: [Per-problem comparison of hybrid retrieval vs. hybrid retrieval + pruning. Bold denotes Pass\@1 = 1.]
 )
 
 #figure(
@@ -538,7 +542,7 @@ This configuration extends hybrid encoding with a flow-based graph pruning step 
   caption: [Aggregate metrics across all configurations. "Solved" counts any eventual success regardless of cycle count.]
 )
 
-== Analysis
+=== Analysis
 
 *What improved.* The most significant gain from adding the pruning step is breadth of eventual solvability. In OpenMP, all 5 problems now succeed within the retry budget — the first time any configuration achieves full problem coverage in either framework, even if most require multiple cycles. `largest_component` in OpenMP, which had produced a compile error in every prior configuration, now succeeds at cycle 5. In CUDA, `highest_degree` finally produces a correct result (cycle 2), resolving a persistent validation error that survived across all previous RAG runs. CUDA compile errors remain at 0/5, consistent with hybrid encoding.
 
