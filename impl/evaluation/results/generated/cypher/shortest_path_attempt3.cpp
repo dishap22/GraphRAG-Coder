@@ -1,0 +1,5 @@
+int shortestPathLength(vector<int>const&A,size_tN,intsource,intdest){    int shortestPathLength = INT_MAX;
+#pragma omp parallel shared(A,N,source,dest,shortestPathLength)    {
+#pragma omp single        {            // Find the shortest path length from source to dest.            // Initialize the shortest path length to be the maximum possible value.            shortestPathLength = INT_MAX;        }
+#pragma omp for        for(int i = 0; i < N; i++){            if(A[i][source] == 1 && A[i][dest] == 1){                // If there is an edge from source to dest.                // Update the shortest path length.                shortestPathLength = min(shortestPathLength, i);            }        }
+#pragma omp barrier        // Wait for all threads to finish.    }        return shortestPathLength;}

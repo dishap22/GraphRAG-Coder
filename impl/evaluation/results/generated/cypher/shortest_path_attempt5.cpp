@@ -1,0 +1,3 @@
+int shortestPathLength(vector<int>const&A,size_tN,intsource,intdest){    int minPathLength = INT_MAX;
+#pragma omp parallel for reduction(min:minPathLength)    for(size_t i=0;i<N;++i){        if(A[i]==1){            int pathLength = 0;
+#pragma omp parallel for reduction(min:pathLength)            for(size_t j=0;j<N;++j){                if(A[j]==1){                    pathLength++;                }            }            if(pathLength<minPathLength){                minPathLength = pathLength;            }        }    }    return minPathLength;}
