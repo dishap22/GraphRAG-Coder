@@ -6,6 +6,11 @@ from dotenv import load_dotenv
 from core.pipeline import Pipeline
 from impl.models.hpc_coder import HPCCoder
 from impl.retrieval.neo4j_retriever import Neo4jRetriever
+from impl.retrieval.strategies.cypher_strategy import CypherRetrievalStrategy
+from impl.retrieval.strategies.hybrid_strategy import HybridRetrievalStrategy
+from impl.retrieval.strategies.vector_strategy import VectorRetrievalStrategy
+from impl.retrieval.pruners.semantic_pruner import SemanticPruner
+from impl.retrieval.rerankers.cross_encoder_reranker import CrossEncoderReranker
 
 
 # Load environment variables at startup
@@ -20,6 +25,35 @@ def get_model(model_name: str):
     else:
         raise ValueError(f"Unknown model: {model_name}")
 
+def get_retriever(run_name: str):
+    """
+    Factory to instantiate Neo4jRetriever with the correct components based on run_name.
+    """
+    if run_name == "base":
+        return None
+
+    strategies = None
+    pruners = None
+    reranker = None
+
+    if run_name == "cypher":
+        strategies = [CypherRetrievalStrategy()]
+    elif run_name == "hybrid":
+        # Default is hybrid anyway, but we can be explicit
+        strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
+    elif run_name == "pruning":
+        strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
+        pruners = [SemanticPruner()]
+    elif run_name == "rerank":
+        strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
+        reranker = CrossEncoderReranker()
+    elif run_name == "all":
+        strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
+        pruners = [SemanticPruner()]
+        reranker = CrossEncoderReranker()
+
+    return Neo4jRetriever(strategies=strategies, pruners=pruners, reranker=reranker)
+
 def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     """
     Run pipeline in interactive mode.
@@ -27,7 +61,7 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
     print("--- GraphRAG-Coder Interactive Mode ---")
     # Initialize components
     model = get_model(model_name)
-    retriever = Neo4jRetriever()
+    retriever = get_retriever("hybrid") # Default to hybrid for interactive
 
     # Create pipeline
     pipeline = Pipeline(model=model, retriever=retriever)
@@ -64,10 +98,14 @@ def run_eval(config_path: str = "benchmark.config.yaml",
     # Resolve model name from config if not overridden
     effective_model = model_name or config.model_name
 
+    # Determine effective RAG status
+    effective_use_rag = use_rag and config.run_name != "base"
+
     print("--- GraphRAG-Coder Evaluation Mode ---")
     print(f"  Config:    {config_path}")
     print(f"  Suite:     {config.suite}")
-    print(f"  RAG:       {'enabled' if use_rag else 'disabled'}")
+    print(f"  Name:      {config.run_name}")
+    print(f"  RAG:       {'enabled' if effective_use_rag else 'disabled'}")
     print(f"  Model:     {effective_model}")
 
     # Initialize model
@@ -80,13 +118,13 @@ def run_eval(config_path: str = "benchmark.config.yaml",
 
     # Initialize retriever (only if RAG is enabled)
     retriever = None
-    if use_rag:
-        print("Initializing Knowledge Graph retriever...")
-        retriever = Neo4jRetriever()
+    if effective_use_rag:
+        print(f"Initializing Knowledge Graph retriever for strategy: {config.run_name}...")
+        retriever = get_retriever(config.run_name)
 
     # Create pipeline and run eval
     pipeline = Pipeline(model=model, retriever=retriever)
-    results = pipeline.run_eval(config_path=config_path, use_rag=use_rag)
+    results = pipeline.run_eval(config_path=config_path, use_rag=effective_use_rag)
 
     # Print final summary to stdout
     print("\n" + "=" * 60)
@@ -108,7 +146,7 @@ def run_retrieve(prompt: str):
     """
     print(f"--- GraphRAG-Coder Retrieval Test ---")
     print(f"Prompt: {prompt}")
-    retriever = Neo4jRetriever()
+    retriever = get_retriever("hybrid")
     context = retriever.retrieve(prompt)
     print("\n--- Retrieved Context ---")
     print(context)

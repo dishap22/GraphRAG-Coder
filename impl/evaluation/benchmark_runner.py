@@ -32,6 +32,7 @@ class BenchmarkConfig:
     num_iterations: int
     timeout_seconds: int
     max_retries: int
+    run_name: str
     model_name: str
     skip_model: bool
     save_generated_code: bool
@@ -39,6 +40,20 @@ class BenchmarkConfig:
     hardware: Dict[str, Any]
     openmp: SuiteConfig
     cuda: SuiteConfig
+
+
+def _substitute_variables(data: Any, variables: Dict[str, str]) -> Any:
+    """Recursively substitute $variable in string values."""
+    if isinstance(data, str):
+        for k, v in variables.items():
+            data = data.replace(f"${k}", str(v))
+        return data
+    elif isinstance(data, dict):
+        return {k: _substitute_variables(v, variables) for k, v in data.items()}
+    elif isinstance(data, list):
+        return [_substitute_variables(v, variables) for v in data]
+    else:
+        return data
 
 
 def load_config(config_path: str) -> BenchmarkConfig:
@@ -63,6 +78,11 @@ def load_config(config_path: str) -> BenchmarkConfig:
 
     if not isinstance(raw, dict):
         raise ValueError(f"Invalid config format in {config_path}")
+
+    # Handle variable substitution (primarily for $name)
+    run_name = raw.get("name", "base")
+    variables = {"name": run_name}
+    raw = _substitute_variables(raw, variables)
 
     # Validate suite selection
     suite = raw.get("suite", "all").lower()
@@ -101,6 +121,7 @@ def load_config(config_path: str) -> BenchmarkConfig:
         num_iterations=raw.get("num_iterations", 10),
         timeout_seconds=raw.get("timeout_seconds", 30),
         max_retries=raw.get("max_retries", 5),
+        run_name=run_name,
         model_name=model_cfg.get("name", "hpc-coder"),
         skip_model=model_cfg.get("skip_model", False),
         save_generated_code=raw.get("save_generated_code", True),
