@@ -3,7 +3,9 @@
 #show: ieee.with(
   title: [GraphRAG-Coder: Knowledge Graph Augmented SLMs for High Performance Graph Kernels],
   abstract: [
-    The process of scientific writing is often tangled up with the intricacies of typesetting, leading to frustration and wasted time for researchers. In this paper, we introduce Typst, a new typesetting system designed specifically for scientific writing. Typst untangles the typesetting process, allowing researchers to compose papers faster. In a series of experiments we demonstrate that Typst offers several advantages, including faster document creation, simplified syntax, and increased ease-of-use.
+    The development of efficient parallel code for High-Performance Computing (HPC) remains a challenge for Small Language Models (SLMs) due to their limited parametric knowledge of specialized optimization patterns and hardware-aware synchronization primitives. This paper presents GraphRAG-Coder, a retrieval-augmented generation framework that leverages a domain-specific knowledge graph to ground SLMs in structured HPC expertise. We introduce a multi-stage retrieval pipeline consisting of hybrid semantic-structural search, flow-based context pruning via Personalized PageRank, and reliability-driven reranking to provide high-density, algorithmically relevant context. 
+    
+    [TODO: check this vs final results] We evaluate our approach using a 1.3B parameter HPC-specialized model on parallel graph kernel generation tasks in OpenMP and CUDA. Our results demonstrate that GraphRAG-Coder significantly outperforms baseline models, achieving a 3x improvement in first-attempt success (Pass\@1) for OpenMP and bringing CUDA Pass\@1 from 0.00 to 0.20. We show that explicit structural knowledge can effectively bridge the "parametric gap" in SLMs, offering a computationally efficient alternative to massive multi-agent LLM systems for specialized HPC programming.
   ],
   authors: (
     (
@@ -29,7 +31,7 @@ This approach demonstrated that LLMs can successfully discover optimisation stra
 
 Agentic LLM pipelines are computationally expensive. They require repeated inference calls, long contexts with historical iterations, and substantial hardware resources for both generation and evaluation. These costs become especially significant in HPC workflows, where optimisation often requires many cycles of refinement. Maintaining iterative histories, roofline analyses, cache statistics, and evaluation feedback further increases both latency and memory requirements.
 
-These limitations motivate the exploration of Small Language Models (SLMs) as an alternative for HPC code generation tasks. Compared to large frontier models, SLMs offer lower inference cot, reduced memory consumption, faster execution, and improved deployability in resource-constrained environments. However, their smaller parameter capacity makes to challenging to encode extensive domain-specific knowledge internally, particularly for specialised HPC optimisation techniques and parallel programming patterns.
+These limitations motivate the exploration of Small Language Models (SLMs) as an alternative for HPC code generation tasks. Compared to large frontier models, SLMs offer lower inference cost, reduced memory consumption, faster execution, and improved deployability in resource-constrained environments. However, their smaller parameter capacity makes to challenging to encode extensive domain-specific knowledge internally, particularly for specialised HPC optimisation techniques and parallel programming patterns.
 
 To address this challenge, this work explores a Retrieval-Augmented Generation (RAG) framework, built around a domain-specific knowledge graph for HPC code generation. Instead of relying solely on parametric knowledge, the proposed system retrieves relevant performance-related insights from a structured knowledge graph, and injects this information into the generation pipeline.
 
@@ -297,6 +299,44 @@ These queries demonstrate that the graph can surface not just code but the surro
 
 = Methodology
 
+To address the insufficiency of parametric knowledge for specialized HPC optimizations #cite(<Athale_2025>), we implement a multi-stage GraphRAG retrieval pipeline to ensure HPC domain knowledge is explicitly available to the LLM. 
+
+== Retrieval Pipeline Architecture
+The retrieval architecture is designed to provide algorithmically relevant context while mitigating the "context overload" typical of traditional RAG systems #cite(<chen2025pathragpruninggraphbasedretrieval>). The pipeline follows a three-stage process:
+1. *Hybrid Multi-Modal Retrieval*: Identifies initial "seed" nodes using a combination of dense vector embeddings and structural Cypher queries.
+2. *Flow-Based Subgraph Pruning*: Expands the search neighborhood from seed nodes and applies a propagation-based pruning algorithm to identify the most influential relational paths.
+3. *Reliability-Driven Reranking*: Calibrates the final context window by scoring nodes based on topological soundness and structural grounding, ensuring the most reliable evidence is prioritized at the context boundaries.
+
+== Hybrid Semantic-Structural Retrieval
+Following the principle that different search paradigms exhibit complementary strengths #cite(<Athale_2025>), we implement a hybrid strategy that combines the broad conceptual discovery of vector search with the high-precision identifier matching of structural queries.
+
+The system generates a unified scoring function for each node $n$:
+$ S(n) = w_"vec" dot S_"vec"(n) + w_"str" dot S_"str"(n) $
+where $w_"vec" = 0.75$ and $w_"str" = 0.25$ balance semantic and structural signals. The semantic component utilizes dense vector embeddings to capture developer intent and handle synonymous constructs, while the structural component leverages Cypher-based heuristic search to identify exact parallel programming identifiers (e.g., OpenMP pragmas, CUDA intrinsics) within the Neo4j knowledge graph.
+
+== Flow-Based Context Pruning
+To manage the strict context window constraints of SLMs, we implement a flow-based pruning module inspired by the PathRAG framework #cite(<chen2025pathragpruninggraphbasedretrieval>). Naive retrieval often introduces noise that degrades code generation accuracy; research indicates that path-centric pruning can reduce token consumption while improving logical coherence #cite(<chen2025pathragpruninggraphbasedretrieval>).
+
+The flow-based pruning module treats the knowledge graph as a diffusion system, utilizing a Personalized PageRank (PPR) formulation to propagate a "resource" score from the initial seed nodes ($R_0$) across the relational neighborhood. The resource vector at iteration $k+1$ is calculated as:
+$ R_{k+1} = alpha dot W dot R_k + (1 - alpha) dot R_0 $
+where $alpha=0.85$ is the damping factor, and $W$ is the row-normalized transition matrix. The matrix $W$ is weighted by relationship importance (e.g., `CITES`, `USES_STRUCTURE`, `APPLIES_TO`), ensuring that resource flow follows the most critical architectural dependencies. Nodes whose final scores fall below a threshold (set to $0.01$) are pruned, resulting in a high-density subgraph that preserves the logical backbone of the HPC algorithm while discarding irrelevant entities.
+
+== Reliability-Based Reranking
+The final stage of the pipeline employs a reliability-based reranker to order the pruned nodes for consumption by the SLM. This module prioritizes structural reliability over simple semantic similarity, ensuring that retrieved subgraphs are topologically sound and grounded in the query's original intent.
+
+The reranker utilizes a unified scoring formula that leverages propagation metadata:
+$ S_"rerank" = (w_"prop" dot P + w_"ground" dot G + w_"div" dot D + w_"pred" dot P_d) / (1 + w_"red" dot R) $
+The scoring components are defined as:
+- *Propagation (P)*: The normalized PPR-based relevance score from the diffusion phase.
+- *Grounding (G)*: The structural grounding score, measured by the percentage of initial seeds contributing to the node.
+- *Diversity (D)*: The path count and relational variety score.
+- *Predecessor Diversity ($P_d$)*: The number of distinct incoming paths, identifying critical structural nodes.
+- *Redundancy (R)*: A penalty factor for overlapping information based on label and property similarity.
+
+To mitigate the "lost-in-the-middle" phenomenon, where models fail to synthesize information placed in the center of long contexts #cite(<liu2023lostmiddlelanguagemodels>),
+the reranker applies a bidirectional interleaving reordering. This strategy places the highest-scoring nodes at the beginning and end of the prompt context, aligning with the primary attention regions of Transformer-based models.
+
+
 = Results and Ablations
 
 == Keyword-Based Semantic Retrieval
@@ -467,7 +507,7 @@ The hybrid encoding approach combines keyword-based semantic retrieval with dens
 
 `edge_count` in CUDA, previously a Pass\@1 success under keyword-based semantic retrieval, now requires 2 cycles — a minor regression, though it still ultimately succeeds.
 
-= Results: Hybrid Retrieval + PathRAG-Inspired Pruning
+== Hybrid Retrieval + PathRAG-Inspired Pruning
 
 This configuration extends hybrid encoding with a flow-based graph pruning step applied after retrieval. Rather than injecting all retrieved nodes into the prompt, the pruner scores and filters them using iterative resource propagation, retaining only nodes above a relevance threshold. The goal is to reduce prompt noise from tangentially related context that may have been retrieved by the embedding search but is not structurally close to the query.
 
@@ -549,3 +589,20 @@ This configuration extends hybrid encoding with a flow-based graph pruning step 
 *What did not improve.* Pass\@1 scores drop significantly relative to hybrid encoding — from 0.60 to 0.20 in OpenMP and from 0.20 to 0.20 in CUDA (combined 0.40 → 0.20). The pruning step appears to be removing context that was helpful for first-attempt generation, causing the model to require more self-correction cycles. `edge_count` in OpenMP is the clearest example: it was a Pass\@1 success in all prior configurations but now requires 4 cycles. This suggests the pruner's threshold is discarding nodes that, while not highest-ranked by PPR score, were directly relevant to simpler problems.
 
 `count_components` and `largest_component` in CUDA regressed from eventual successes (under hybrid encoding) to persistent validation errors, representing the sharpest negative result of this configuration. The pruner may be discarding the connected-components traversal context that allowed those kernels to converge given enough retries.
+
+= Conclusion
+
+This work has demonstrated the effectiveness of augmenting Small Language Models (SLMs) with a domain-specific knowledge graph for high-performance computing tasks. 
+
+[TODO: WILL FILL THIS IN BASED ON REMAINING RESULTS]
+
+= Limitations and Future Work
+
+While our results are promising, several limitations remain that provide avenues for future research:
+
+- *Model Diversity and Scaling*: This study focused primarily on a 1.3B parameter HPC-specialized model. Future work should evaluate the impact of the GraphRAG pipeline across a broader spectrum of model sizes and architectures to determine the scaling laws of structural retrieval augmentation.
+- *Quantitative Resource Analysis*: A comprehensive comparison of latency, throughput, and token costs against massive multi-agent LLM systems is necessary to fully quantify the efficiency gains of the GraphRAG-SLM approach.
+- *Knowledge Graph Expansion*: The current knowledge graph is primarily focused on BFS and its variants. Expanding the ontology to include more diverse HPC algorithms, complex data structures, and specific hardware optimizations (e.g., FPGA or specialized accelerators) is critical for broader applicability.
+- *Retrieval Hyperparameter Optimization*: We employed heuristic weights and thresholds for the hybrid strategy and pruner. An exhaustive parameter sweep or an automated tuning mechanism could further optimize retrieval precision and context density.
+- *Agentic Feedback Loops*: Integrating the retrieval pipeline with a full agentic loop—including reflection agents, performance counter feedback, and diagnostic error traces—could further enhance the model's self-correction capabilities, building upon the multi-agent frameworks from last semester's work.
+- *Dynamic Ontology Evolution*: Implementing a requerying mechanism for the agent to identify and fill knowledge gaps, combined with an autonomous ontology update system, would allow the knowledge graph to co-evolve with the codebase and automatically adapt to new parallel programming paradigms.
