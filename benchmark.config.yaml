@@ -7,7 +7,7 @@
 # Which benchmark suite(s) to run: "openmp", "cuda", or "all"
 suite: "all"
 
-name: "rerank" 
+name: "all" 
 # base for base model with no rag
 # cypher for only cypher retrieval
 # hybrid for hybrid retrieval
