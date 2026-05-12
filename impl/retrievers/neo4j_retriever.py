@@ -15,7 +15,7 @@ class Neo4jRetriever(Retriever):
         # self.uri = uri or os.getenv("NEO4J_URI", "neo4j://localhost:7687")
         # self.user = user or os.getenv("NEO4J_USER", "neo4j")
         # self.password = password or os.getenv("NEO4J_PASSWORD", "password")
-        self.uri = uri or os.getenv("NEO4J_URI", "neo4j+s://8d8a8f52.databases.neo4j.io")
+        self.uri = uri or os.getenv("NEO4J_URI", "bolt://localhost:7687")
         self.user = user or os.getenv("NEO4J_USER", "8d8a8f52")
         self.password = password or os.getenv("NEO4J_PASSWORD", "k_MF8N4D-FMX3jR08x8EvJZLBjzf8q9x2h44KQpYIeE")
         
@@ -53,7 +53,7 @@ class Neo4jRetriever(Retriever):
         
         context_lines = []
         try:
-            with self.driver.session() as session:
+            with self.driver.session(database="8d8a8f52") as session:
                 result = session.run(cypher_query, query_text=query)
                 records = list(result)
                 
