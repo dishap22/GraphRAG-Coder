@@ -27,10 +27,13 @@ def check_cuda_available(logger) -> bool:
     try:
         result = subprocess.run(
             ["nvcc", "--version"],
-            capture_output=True, text=True, timeout=10
+            capture_output=True, 
+            encoding='utf-8', 
+            errors='replace', 
+            timeout=10
         )
         if result.returncode == 0:
-            version_line = result.stdout.strip().split("\n")[-1]
+            version_line = (result.stdout or "").strip().split("\n")[-1]
             logger.info(f"  CUDA compiler: {version_line}")
         else:
             logger.error("  nvcc found but returned an error.")

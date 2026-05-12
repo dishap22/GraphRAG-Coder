@@ -1,0 +1,6 @@
+Problem_Name,Pass@1,Cycles_to_Success,Mean_Time,Std_Dev,Speedup_Ratio,Hardware_Utilization,Status
+count_components,1,1,0.000500059,0.000971825,N/A,0.524 GFLOPS (0.2% peak) | 2.097 GB/s (4.1% BW),Success
+edge_count,1,1,0.000200047,0.000632478,N/A,1.310 GFLOPS (0.4% peak) | 5.242 GB/s (10.2% BW),Success
+highest_degree,1,1,-6.1e-08,0.0,N/A,N/A,Success
+largest_component,0,5,0.0,0.0,N/A,N/A,Compile Error
+shortest_path,0,4,0.000299973,0.000674944,N/A,0.874 GFLOPS (0.3% peak) | 3.496 GB/s (6.8% BW),Success

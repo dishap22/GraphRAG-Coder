@@ -231,14 +231,15 @@ def compile_source(source_path: str, output_path: str,
         result = subprocess.run(
             cmd,
             capture_output=True,
-            text=True,
+            encoding='utf-8',
+            errors='replace',
             timeout=timeout,
         )
         return CompileResult(
             success=(result.returncode == 0),
             returncode=result.returncode,
-            stdout=result.stdout,
-            stderr=result.stderr,
+            stdout=result.stdout or "",
+            stderr=result.stderr or "",
         )
     except subprocess.TimeoutExpired:
         return CompileResult(
@@ -274,13 +275,14 @@ def run_binary(binary_path: str, stdin_data: Optional[str] = None,
             [binary_path],
             input=stdin_data,
             capture_output=True,
-            text=True,
+            encoding='utf-8',
+            errors='replace',
             timeout=timeout,
         )
         return RunResult(
             success=(result.returncode == 0),
-            stdout=result.stdout,
-            stderr=result.stderr,
+            stdout=result.stdout or "",
+            stderr=result.stderr or "",
             elapsed=0.0,  # Actual timing comes from the harness stdout
             returncode=result.returncode,
             timed_out=False,
@@ -322,8 +324,8 @@ def validate_output(actual: str, expected: str,
     Returns:
         True if outputs match within tolerance.
     """
-    actual = actual.strip()
-    expected = expected.strip()
+    actual = (actual or "").strip()
+    expected = (expected or "").strip()
 
     if actual == expected:
         return True
@@ -457,7 +459,7 @@ def parse_harness_output(stdout: str) -> Tuple[List[float], str]:
     times = []
     result = ""
 
-    for line in stdout.strip().splitlines():
+    for line in (stdout or "").strip().splitlines():
         line = line.strip()
         if line.startswith("TIME:"):
             try:
@@ -588,7 +590,7 @@ def parse_matrix_from_string(s: str) -> Tuple[Optional[List[int]], int]:
     Parse a matrix string like '[[0, 1, 0], [1, 0, 1], [0, 1, 0]]'
     into a flat list of integers and the dimension N.
     """
-    if not s:
+    if not s or not isinstance(s, str):
         return None, 0
 
     # Extract the part between outer brackets to avoid trailing parameters
@@ -714,7 +716,7 @@ def benchmark_problem(
     comp = compile_source(source_path, binary_path, compiler, compile_flags,
                           timeout=timeout)
     if not comp.success:
-        error_msg = comp.stderr.strip() or comp.stdout.strip()
+        error_msg = (comp.stderr or "").strip() or (comp.stdout or "").strip()
         logger.error(f"  Compile failed: \n{error_msg}")
         result["Status"] = "Compile Error"
         return result
@@ -729,7 +731,7 @@ def benchmark_problem(
         result["Status"] = "Timeout"
         return result
     if not run.success:
-        logger.error(f"  Runtime error (exit code {run.returncode}): {run.stderr[:500]}")
+        logger.error(f"  Runtime error (exit code {run.returncode}): {(run.stderr or '')[:500]}")
         result["Status"] = "Runtime Error"
         return result
 

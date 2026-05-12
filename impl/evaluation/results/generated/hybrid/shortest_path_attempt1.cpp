@@ -1,0 +1,3 @@
+int shortestPathLength(vector<int>const&A,size_tN,intsource,intdest){    int INF = INT_MAX;    vector<int>dist(N,INF);    dist[source] = 0;
+#pragma omp parallel for    for(int i = 0; i < N; i++){        int u = -1;
+#pragma omp critical    {        if(dist[i] < dist[u]){            u = i;        }        }        if(u == -1){            continue;        }        for(int v = 0; v < N; v++){            if(A[u*N+v] == 1 && dist[u] != INF){                dist[v] = min(dist[v], dist[u] + 1);            }        }    }    return dist[dest];}
