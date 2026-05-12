@@ -294,3 +294,89 @@ RETURN o.description, o.trigger_condition, o.overhead,
 ```
 
 These queries demonstrate that the graph can surface not just code but the surrounding decision context — when to use a construct, what it costs, and what it buys — which is the level of specificity required to correct the failure modes observed in the baseline evaluation.
+
+= Results: Graph-Traversal RAG (Without Embedding)
+
+As a first step toward full knowledge-graph-augmented generation, we evaluated a retrieval strategy that queries the Neo4j knowledge graph directly using structured Cypher traversals, without any dense embedding or vector-similarity search. Context is injected into the prompt by traversing from the target algorithm node through its variant, synchronization, and data-structure neighbours. This approach tests whether the relational structure of the graph alone — independent of semantic similarity scoring — is sufficient to improve generation quality.
+
+== Quantitative Results
+
+#figure(
+  table(
+    columns: (1.1fr, 0.9fr, 1.2fr, 3.5fr),
+    align: (center, center, center, left),
+
+    [Framework],
+    [Pass\@1],
+    [Mean Cycles to Success],
+    [Problem-wise Results],
+
+    [OpenMP],
+    [0.60],
+    [1.0],
+    [
+      count_components — Success (1 cycle) \
+      edge_count — Success (1 cycle) \
+      highest_degree — Success (1 cycle) \
+      largest_component — Compile Error \
+      shortest_path — Compile Error
+    ],
+
+    [CUDA],
+    [0.20],
+    [—],
+    [
+      edge_count — Success (1 cycle) \
+      largest_component — Success (4 cycles, Pass\@1 = 0) \
+      count_components — Compile Error \
+      highest_degree — Validation Error \
+      shortest_path — Validation Error
+    ],
+  ),
+  caption: [Performance of HPC-Coder augmented with graph-traversal RAG (no embedding) on OpenMP and CUDA graph workloads.]
+)
+
+#figure(
+  table(
+    columns: (1.3fr, 1fr, 1fr, 1fr, 1fr),
+    align: (left, center, center, center, center),
+
+    [*Problem*], [*Baseline OMP*], [*RAG OMP*], [*Baseline CUDA*], [*RAG CUDA*],
+
+    [count_components], [Validation Error], [*Success*], [Compile Error], [Compile Error],
+    [edge_count],       [*Success*],        [*Success*], [Compile Error], [*Success*],
+    [highest_degree],   [Validation Error], [*Success*], [Compile Error], [Validation Error],
+    [largest_component],[Validation Error], [Compile Error], [Compile Error], [*Success*],
+    [shortest_path],    [Compile Error],    [Compile Error], [Compile Error], [Validation Error],
+  ),
+  caption: [Per-problem comparison of baseline vs. graph-traversal RAG outcomes.]
+)
+
+#figure(
+  table(
+    columns: (2fr, 1fr, 1fr),
+    align: (left, center, center),
+
+    [*Metric*], [*Baseline*], [*Graph-Traversal RAG*],
+
+    [OpenMP Pass\@1],           [0.20], [*0.60*],
+    [CUDA Pass\@1],             [0.00], [*0.20*],
+    [Combined Pass\@1],         [0.10], [*0.40*],
+    [OpenMP Mean Cycles],       [2.7],  [*1.0*],
+    [CUDA Compile Errors],      [5/5],  [1/5],
+    [CUDA Validation Errors],   [0/5],  [2/5],
+  ),
+  caption: [Aggregate metrics comparing baseline and graph-traversal RAG performance.]
+)
+
+== Analysis
+
+*What improved.* The structured retrieval context produced substantial gains across both frameworks. OpenMP Pass\@1 tripled from 0.20 to 0.60, and all three successes were achieved on the first generation attempt — indicating that the injected BFS variant and synchronization context was sufficient to correct the race conditions and memory indexing errors that plagued the baseline. In CUDA, compile errors dropped from 5/5 to 1/5, and one problem (`edge_count`) succeeded on the first attempt, bringing CUDA Pass\@1 from 0.00 to 0.20. The knowledge graph context appears to have given the model the scaffolding it needed for host-device memory management and kernel launch syntax, which were the dominant compile-time failure modes in the baseline.
+
+Notably, `largest_component` in CUDA eventually succeeded after 4 cycles, but does not count toward Pass\@1. It does demonstrate that for more complex graph algorithms, iterative self-correction can recover correctness even when the first attempt fails, and the retrieval context at least produces compilable, runnable kernels.
+
+*What did not improve.* `shortest_path` remained unsolved in both frameworks despite the knowledge graph containing a Bellman-Ford node. In OpenMP it continued to produce compile errors, and in CUDA it progressed from a compile error to a validation error — the kernel now compiles and runs but produces an incorrect result. This suggests the retrieved Bellman-Ford context was not sufficient to guide the model toward a correct iterative relaxation implementation; the model may be retrieving the node but failing to translate the multi-pass convergence semantics into a correct parallel loop structure.
+
+`count_components` in CUDA also continued to fail at compile time, despite Connected Components being present in the knowledge graph. This points to a retrieval or context-injection issue rather than a gap in graph coverage — the relevant node exists but its context is apparently not surfacing the multi-kernel coordination patterns required for a correct CUDA implementation.
+
+`highest_degree` in CUDA moved from a compile error to a validation error. The kernel now compiles and runs, which is a meaningful structural improvement, but the result is incorrect. The knowledge graph does not currently model degree-computation or reduction patterns explicitly, which likely explains the remaining gap.
