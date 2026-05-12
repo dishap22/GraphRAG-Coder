@@ -9,7 +9,7 @@ from impl.retrieval.neo4j_retriever import Neo4jRetriever
 from impl.retrieval.strategies.cypher_strategy import CypherRetrievalStrategy
 from impl.retrieval.strategies.hybrid_strategy import HybridRetrievalStrategy
 from impl.retrieval.strategies.vector_strategy import VectorRetrievalStrategy
-from impl.retrieval.pruners.semantic_pruner import SemanticPruner
+from impl.retrieval.pruners.flow_based_pruner import FlowBasedPruner
 from impl.retrieval.rerankers.cross_encoder_reranker import CrossEncoderReranker
 
 
@@ -43,13 +43,13 @@ def get_retriever(run_name: str):
         strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
     elif run_name == "pruning":
         strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
-        pruners = [SemanticPruner()]
+        pruners = [FlowBasedPruner()]
     elif run_name == "rerank":
         strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
         reranker = CrossEncoderReranker()
     elif run_name == "all":
         strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
-        pruners = [SemanticPruner()]
+        pruners = [FlowBasedPruner()]
         reranker = CrossEncoderReranker()
 
     return Neo4jRetriever(strategies=strategies, pruners=pruners, reranker=reranker)

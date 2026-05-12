@@ -1,0 +1,2 @@
+int maxDegree(vector<int>const&A,size_tN){int maxDegree=0;
+#pragma omp parallel for reduction(max:maxDegree) num_threads(4) shared(A,N) {for(size_t i=0;i<N;i++){int degree=0;for(size_t j=0;j<N;j++){if(A[i*N+j]==1)degree++;}}maxDegree=max(maxDegree,degree);}return maxDegree;}
