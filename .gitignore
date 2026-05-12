@@ -35,3 +35,6 @@ info.pdf
 
 
 benchmark.config.yaml
+
+_build_cuda
+_build_openmp

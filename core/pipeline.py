@@ -53,5 +53,6 @@ class Pipeline:
         return runner.run_all(
             model=self.model,
             retriever=self.retriever if use_rag else None,
+            retrieval_model=self.retrieval_model if use_rag else None,
             use_rag=use_rag,
         )

@@ -11,10 +11,17 @@ class HPCCoder(GenerationModel):
     def __init__(self, model_name: str = "hpcgroup/hpc-coder-v2-1.3b", device: str = "cuda" if torch.cuda.is_available() else "cpu"):
         self.model_name = model_name
         self.device = device
-        print(f"Initializing HPCCoder with model: {self.model_name} on device: {self.device}...")
+        self.generator = None
+        print(f"HPCCoder initialized with model: {self.model_name} (ready for lazy load).")
 
-        # Load the pipeline for text generation.
-        # For a 1.3b model this requires a few GBs of RAM/VRAM.
+    def load(self):
+        """
+        Load the model into memory/VRAM.
+        """
+        if self.generator:
+            return
+
+        print(f"Loading model weights into {self.device}...")
         try:
             self.generator = pipeline(
                 "text-generation",
@@ -25,25 +32,46 @@ class HPCCoder(GenerationModel):
             )
             print("Loaded HPCCoder successfully.")
         except Exception as e:
-            print(f"Warning: Failed to load the model. Ensure transformers and torch are installed properly. Error: {e}")
+            print(f"Error loading model: {e}")
             self.generator = None
+
+    def unload(self):
+        """
+        Unload the model and clear cache.
+        """
+        if not self.generator:
+            return
+
+        print(f"Unloading HPCCoder from {self.device}...")
+        # Delete the pipeline object
+        del self.generator
+        self.generator = None
+
+        # Force garbage collection and clear CUDA cache
+        import gc
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        print("HPCCoder unloaded.")
 
     def generate(self, prompt: str, context: Optional[str] = None) -> str:
         """
         Generate code using the HPC-coder model and the instruct template.
         """
         if not self.generator:
-            return "// Error: Model not loaded properly."
+            self.load()
+            if not self.generator:
+                return "// Error: Model not loaded properly."
 
         task_instruction = (
             f"{prompt}\n\n"
             "STRICT REQUIREMENTS:\n"
-            "- Output ONLY C/C++ code\n"
-            "- DO NOT include explanations\n"
-            "- DO NOT include markdown (no ```)\n"
-            "- Start directly with #include\n"
-            "- Code must be complete and compilable\n"
-            "- Use OpenMP correctly\n"
+            "- Output ONLY the C++ function implementation.\n"
+            "- Ensure all pragmas (like #pragma omp) are on their OWN SEPARATE LINES.\n"
+            "- Use proper indentation and newlines.\n"
+            "- DO NOT include explanations or markdown blocks.\n"
+            "- Code must be complete and compilable.\n"
+            "- Use OpenMP correctly for the given task.\n"
         )
 
         if context:
@@ -62,15 +90,15 @@ class HPCCoder(GenerationModel):
         response = self.generator(
             formatted_prompt,
             max_new_tokens=4096,
-            max_length=None,
             temperature=0.3,
             top_p=0.95,
             do_sample=True,
             return_full_text=False,
-            clean_up_tokenization_spaces=True
+            clean_up_tokenization_spaces=False
         )
 
         generated_code = response[0]['generated_text'].strip()
+        # Handle special tokenizer characters for spaces and newlines
         generated_code = generated_code.replace("Ġ", " ").replace("Ċ", "\n").strip()
         generated_code = self._extract_code_block(generated_code)
         return generated_code

@@ -9,7 +9,7 @@ from impl.evaluation.utils import (setup_logger, discover_problems, compile_sour
 
 # Default Constants (overridable via run_suite parameters)
 COMPILER = "nvcc"
-COMPILE_FLAGS = ["-O3", "-std=c++17"]
+COMPILE_FLAGS = ["-O3", "-std=c++17", "-allow-unsupported-compiler"]
 NUM_ITERATIONS = 10
 TIMEOUT_SECONDS = 30
 MAX_RETRIES = 5    # Self-correction: max re-prompts to HPCCoder
@@ -78,6 +78,18 @@ def generate_cuda_harness(problem: ProblemInfo, implementation: str,
         problem, N
     )
 
+    if matrix_data:
+        matrix_init_code = f"    int data[] = {{{', '.join(map(str, matrix_data))}}};\n    for (size_t i = 0; i < N * N; i++) h_A[i] = data[i];"
+    else:
+        matrix_init_code = """    for (size_t i = 0; i < N; i++) {
+        for (size_t j = i + 1; j < N; j++) {
+            if (rand() % 10 == 0) {
+                h_A[i * N + j] = 1;
+                h_A[j * N + i] = 1;  // undirected
+            }
+        }
+    }"""
+
     harness = f"""\
 #include <cuda_runtime.h>
 #include <stdio.h>
@@ -112,19 +124,8 @@ int main() {{
     srand(42);
     int *h_A = (int*)malloc(matrix_bytes);
     memset(h_A, 0, matrix_bytes);
-    if ({'true' if matrix_data else 'false'}) {{
-        int data[] = {{{', '.join(map(str, matrix_data)) if matrix_data else ''}}};
-        for (size_t i = 0; i < N * N; i++) h_A[i] = data[i];
-    }} else {{
-        for (size_t i = 0; i < N; i++) {{
-            for (size_t j = i + 1; j < N; j++) {{
-                if (rand() % 10 == 0) {{
-                    h_A[i * N + j] = 1;
-                    h_A[j * N + i] = 1;  // undirected
-                }}
-            }}
-        }}
-    }}
+
+{matrix_init_code}
 
     // Allocate device memory
     int *d_A;
@@ -273,6 +274,7 @@ def run_suite(
     logger,
     hardware_spec: Dict[str, Any],
     retriever=None,
+    retrieval_model=None,
     use_rag: bool = True,
     impl_dir: Optional[str] = None,
     output_csv: str = "impl/evaluation/summary_report_cuda.csv",
@@ -312,6 +314,7 @@ def run_suite(
         logger=logger,
         hardware_spec=hardware_spec,
         retriever=retriever,
+        retrieval_model=retrieval_model,
         use_rag=use_rag,
         impl_dir=impl_dir,
         output_csv=output_csv,

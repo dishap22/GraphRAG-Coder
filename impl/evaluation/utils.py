@@ -10,6 +10,7 @@ import re
 import csv
 import glob
 import math
+import sys
 import logging
 import subprocess
 import statistics
@@ -53,6 +54,8 @@ def setup_logger(name: str, log_file: Optional[str] = None,
                  level: int = logging.INFO) -> logging.Logger:
     """
     Configure a logger with console and optional file output.
+    Ensures UTF-8 encoding for both console and file output to avoid
+    UnicodeEncodeError on Windows.
 
     Args:
         name: Logger name (typically the benchmark script name).
@@ -62,6 +65,17 @@ def setup_logger(name: str, log_file: Optional[str] = None,
     Returns:
         Configured logging.Logger instance.
     """
+    # Ensure stdout/stderr handle UTF-8 if possible (essential for Windows)
+    try:
+        if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
+            if hasattr(sys.stdout, 'reconfigure'):
+                sys.stdout.reconfigure(encoding='utf-8')
+        if sys.stderr.encoding and sys.stderr.encoding.lower() != 'utf-8':
+            if hasattr(sys.stderr, 'reconfigure'):
+                sys.stderr.reconfigure(encoding='utf-8')
+    except (AttributeError, Exception):
+        pass
+
     logger = logging.getLogger(name)
     logger.setLevel(level)
 
@@ -75,7 +89,7 @@ def setup_logger(name: str, log_file: Optional[str] = None,
     )
 
     # Console handler
-    console_handler = logging.StreamHandler()
+    console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(level)
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
@@ -83,7 +97,7 @@ def setup_logger(name: str, log_file: Optional[str] = None,
     # File handler (optional)
     if log_file:
         os.makedirs(os.path.dirname(log_file), exist_ok=True)
-        file_handler = logging.FileHandler(log_file, mode="a")
+        file_handler = logging.FileHandler(log_file, mode="a", encoding="utf-8")
         file_handler.setLevel(level)
         file_handler.setFormatter(formatter)
         logger.addHandler(file_handler)
@@ -141,7 +155,7 @@ def parse_eval_file(filepath: str, paradigm: str) -> ProblemInfo:
     Raises:
         ValueError: If the file cannot be parsed.
     """
-    with open(filepath, "r") as f:
+    with open(filepath, "r", encoding="utf-8") as f:
         content = f.read()
 
     name = os.path.basename(filepath)
@@ -212,6 +226,7 @@ def compile_source(source_path: str, output_path: str,
         CompileResult with success status and compiler output.
     """
     cmd = [compiler] + flags + [source_path, "-o", output_path]
+    logging.info(f"    Running: {' '.join(cmd)}")
     try:
         result = subprocess.run(
             cmd,
@@ -418,7 +433,7 @@ def aggregate_results(results: List[Dict[str, Any]],
 
     os.makedirs(os.path.dirname(output_csv) if os.path.dirname(output_csv) else ".", exist_ok=True)
 
-    with open(output_csv, "w", newline="") as f:
+    with open(output_csv, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for row in results:
@@ -558,8 +573,14 @@ def extract_function_body(generated_code: str, func_name: str) -> str:
         elif generated_code[i] == '}':
             brace_count -= 1
             if brace_count == 0:
-                return generated_code[start:i + 1]
-    return generated_code[start:]
+                final_code = generated_code[start:i + 1]
+                # Safety net: Ensure #pragma is on its own line if it isn't already
+                final_code = re.sub(r'([^\n])\s*(#pragma\s+omp)', r'\1\n\2', final_code)
+                return final_code
+    
+    final_code = generated_code[start:]
+    final_code = re.sub(r'([^\n])\s*(#pragma\s+omp)', r'\1\n\2', final_code)
+    return final_code
 
 
 def parse_matrix_from_string(s: str) -> Tuple[Optional[List[int]], int]:
@@ -621,7 +642,7 @@ def save_generated_kernel(code: str, problem_name: str, directory: str, paradigm
     ext = ".cpp" if paradigm == "openmp" else ".cu"
     filename = f"{problem_name}_attempt{attempt}" if attempt is not None else problem_name
     filepath = os.path.join(directory, f"{filename}{ext}")
-    with open(filepath, "w") as f:
+    with open(filepath, "w", encoding="utf-8") as f:
         f.write(code)
 
 def generate_implementation(model, problem: ProblemInfo, logger,
@@ -685,7 +706,7 @@ def benchmark_problem(
     source_path = os.path.join(work_dir, f"harness_{problem.name}{ext}")
     binary_path = os.path.join(work_dir, f"harness_{problem.name}")
 
-    with open(source_path, "w") as f:
+    with open(source_path, "w", encoding="utf-8") as f:
         f.write(harness_code)
 
     # Compile
@@ -693,7 +714,8 @@ def benchmark_problem(
     comp = compile_source(source_path, binary_path, compiler, compile_flags,
                           timeout=timeout)
     if not comp.success:
-        logger.error(f"  Compile failed: {comp.stderr[:500]}")
+        error_msg = comp.stderr.strip() or comp.stdout.strip()
+        logger.error(f"  Compile failed: \n{error_msg}")
         result["Status"] = "Compile Error"
         return result
 
@@ -726,7 +748,7 @@ def benchmark_problem(
         )
         val_source = os.path.join(work_dir, f"val_{problem.name}{ext}")
         val_bin = os.path.join(work_dir, f"val_{problem.name}")
-        with open(val_source, "w") as f:
+        with open(val_source, "w", encoding="utf-8") as f:
             f.write(val_harness)
 
         val_comp = compile_source(val_source, val_bin, compiler, compile_flags, timeout=timeout)
@@ -856,6 +878,7 @@ def run_generic_suite(
     logger,
     hardware_spec: Dict[str, Any],
     retriever=None,
+    retrieval_model=None,
     use_rag: bool = True,
     impl_dir: Optional[str] = None,
     output_csv: str = "summary.csv",
@@ -887,6 +910,31 @@ def run_generic_suite(
         logger.error(f"No {paradigm.upper()} problems found.")
         return []
 
+    # Pre-retrieve all RAG contexts if enabled (VRAM optimization)
+    rag_contexts = {}
+    if use_rag and retriever:
+        logger.info("Pre-retrieving RAG context for all problems...")
+        for problem in problems:
+            prompt = build_prompt_from_stub(problem)
+            processed_prompt = prompt
+            if retrieval_model:
+                # If retrieval_model is a GenerationModel (like HPCCoder), it will lazy-load
+                processed_prompt = retrieval_model.process_query(prompt)
+            
+            rag_contexts[problem.name] = retriever.retrieve(processed_prompt)
+        
+        logger.info("All RAG contexts retrieved. Unloading retriever models...")
+        # Unload retrieval model if it supports it
+        if hasattr(retrieval_model, 'unload'):
+            retrieval_model.unload()
+        
+        # Unload retriever strategy models (e.g. SentenceTransformer)
+        if hasattr(retriever, 'strategies'):
+            for s in retriever.strategies:
+                if hasattr(s, 'unload'):
+                    s.unload()
+        logger.info("Retriever models offloaded from VRAM.")
+
     # Load optional pre-written implementations
     impl_cache: Dict[str, str] = {}
     if impl_dir:
@@ -909,16 +957,10 @@ def run_generic_suite(
 
         impl_code = impl_cache.get(problem.name)
 
-        # Retrieve RAG context if enabled
-        context = None
-        if use_rag and retriever:
-            prompt = build_prompt_from_stub(problem)
-            logger.info("  Retrieving RAG context...")
-            try:
-                context = retriever.retrieve(prompt)
-                logger.info(f"  Retrieved {len(context)} chars of context.")
-            except Exception as e:
-                logger.warning(f"  RAG retrieval failed: {e}")
+        # Use pre-retrieved RAG context if enabled
+        context = rag_contexts.get(problem.name) if use_rag else None
+        if use_rag:
+            logger.info(f"  Using pre-retrieved context (length: {len(context or '')})")
 
         result = benchmark_with_retries(
             problem=problem,
@@ -949,7 +991,7 @@ def run_generic_suite(
             f"Mean={result['Mean_Time']}s"
         )
 
-    # Aggregate results
+    # Aggregate and save results
     logger.info(f"\nWriting results to {output_csv}...")
     aggregate_results(results, output_csv)
 
@@ -967,6 +1009,10 @@ def run_generic_suite(
     logger.info(f"\nCleaning build artifacts in {work_dir}...")
     removed = clean(work_dir)
     logger.info(f"  Removed {removed} files.")
+
+    # Unload generation model at the end of the suite
+    if hasattr(model, 'unload'):
+        model.unload()
 
     logger.info(f"{paradigm.upper()} suite done.")
     return results

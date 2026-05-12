@@ -58,7 +58,7 @@ def load_config(config_path: str) -> BenchmarkConfig:
     if not os.path.isfile(config_path):
         raise FileNotFoundError(f"Config file not found: {config_path}")
 
-    with open(config_path, "r") as f:
+    with open(config_path, "r", encoding="utf-8") as f:
         raw = yaml.safe_load(f)
 
     if not isinstance(raw, dict):
@@ -130,6 +130,7 @@ class BenchmarkRunner:
         self,
         model,
         retriever=None,
+        retrieval_model=None,
         use_rag: bool = True,
     ) -> Dict[str, List[Dict[str, Any]]]:
         """
@@ -138,6 +139,7 @@ class BenchmarkRunner:
         Args:
             model: HPCCoder model instance (or None if skip_model).
             retriever: Optional retriever for RAG context.
+            retrieval_model: Optional retrieval model for query processing.
             use_rag: Whether to use RAG context.
 
         Returns:
@@ -170,6 +172,7 @@ class BenchmarkRunner:
                     model=model,
                     logger=omp_logger,
                     retriever=retriever,
+                    retrieval_model=retrieval_model,
                     use_rag=use_rag,
                     impl_dir=cfg.openmp.impl_dir,
                     output_csv=cfg.openmp.output_csv,
@@ -199,6 +202,7 @@ class BenchmarkRunner:
                     model=model,
                     logger=cuda_logger,
                     retriever=retriever,
+                    retrieval_model=retrieval_model,
                     use_rag=use_rag,
                     impl_dir=cfg.cuda.impl_dir,
                     output_csv=cfg.cuda.output_csv,

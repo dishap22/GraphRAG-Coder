@@ -16,6 +16,13 @@ class HybridRetrievalStrategy(RetrievalStrategy):
         self.vector_weight = vector_weight
         self.cypher_weight = cypher_weight
 
+    def unload(self):
+        """Unload models in component strategies."""
+        if hasattr(self.vector_strategy, 'unload'):
+            self.vector_strategy.unload()
+        if hasattr(self.cypher_strategy, 'unload'):
+            self.cypher_strategy.unload()
+
     def retrieve(self, query: str, driver: Any) -> List[GraphNode]:
         # Execute both strategies independently
         vector_results = self.vector_strategy.retrieve(query, driver)

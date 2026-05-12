@@ -9,7 +9,7 @@ from impl.evaluation.utils import (setup_logger, discover_problems, compile_sour
 
 # Default Constants (overridable via run_suite parameters)
 COMPILER = "g++"
-COMPILE_FLAGS = ["-fopenmp", "-O3", "-std=c++17"]
+COMPILE_FLAGS = ["-fopenmp", "-pthread", "-O3", "-std=c++17"]
 NUM_ITERATIONS = 10
 TIMEOUT_SECONDS = 30
 MAX_RETRIES = 5    # Self-correction: max re-prompts to HPCCoder
@@ -45,6 +45,19 @@ def generate_omp_harness(problem: ProblemInfo, implementation: str,
     # Determine the function call and result handling based on function signature
     call_code, result_decl, result_print = _generate_call_code(problem, N)
 
+    if matrix_data:
+        matrix_init_code = f"    int data[] = {{{', '.join(map(str, matrix_data))}}};\n    for (size_t i = 0; i < N * N; i++) A[i] = data[i];"
+    else:
+        matrix_init_code = """    // Seed-based sparse graph: ~10% edge density
+    for (size_t i = 0; i < N; i++) {
+        for (size_t j = i + 1; j < N; j++) {
+            if (rand() % 10 == 0) {
+                A[i * N + j] = 1;
+                A[j * N + i] = 1;  // undirected
+            }
+        }
+    }"""
+
     harness = f"""\
 #include <iostream>
 #include <vector>
@@ -54,6 +67,9 @@ def generate_omp_harness(problem: ProblemInfo, implementation: str,
 #include <cstring>
 #include <algorithm>
 #include <omp.h>
+#include <stdexcept>
+
+using namespace std;
 
 // ============================================================
 // Generated kernel implementation
@@ -69,20 +85,8 @@ int main() {{
     // Create deterministic adjacency matrix
     srand(42);
     std::vector<int> A(N * N, 0);
-    if ({'true' if matrix_data else 'false'}) {{
-        int data[] = {{{', '.join(map(str, matrix_data)) if matrix_data else ''}}};
-        for (size_t i = 0; i < N * N; i++) A[i] = data[i];
-    }} else {{
-        // Seed-based sparse graph: ~10% edge density
-        for (size_t i = 0; i < N; i++) {{
-            for (size_t j = i + 1; j < N; j++) {{
-                if (rand() % 10 == 0) {{
-                    A[i * N + j] = 1;
-                    A[j * N + i] = 1;  // undirected
-                }}
-            }}
-        }}
-    }}
+
+{matrix_init_code}
 
     {result_decl}
 
@@ -144,6 +148,7 @@ def run_suite(
     logger,
     hardware_spec: Dict[str, Any],
     retriever=None,
+    retrieval_model=None,
     use_rag: bool = True,
     impl_dir: Optional[str] = None,
     output_csv: str = "impl/evaluation/summary_report_omp.csv",
@@ -175,6 +180,7 @@ def run_suite(
         logger=logger,
         hardware_spec=hardware_spec,
         retriever=retriever,
+        retrieval_model=retrieval_model,
         use_rag=use_rag,
         impl_dir=impl_dir,
         output_csv=output_csv,

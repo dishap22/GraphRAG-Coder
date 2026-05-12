@@ -12,12 +12,36 @@ class VectorRetrievalStrategy(RetrievalStrategy):
     
     def __init__(self, top_k: int = 5):
         self.top_k = top_k
+        self.model = None
+
+    def load(self):
+        """Load embedding model into VRAM."""
+        if self.model:
+            return
+        print(f"Loading embedding model: {MODEL_NAME}...")
         self.model = SentenceTransformer(MODEL_NAME)
+
+    def unload(self):
+        """Unload embedding model and clear VRAM."""
+        if not self.model:
+            return
+        print("Unloading embedding model...")
+        del self.model
+        self.model = None
+        
+        import gc
+        import torch
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
     
     def retrieve(self, query: str, driver: Any) -> List[GraphNode]:
         if not driver:
             print("VectorRetrievalStrategy: No Neo4j driver provided.")
             return []
+            
+        if not self.model:
+            self.load()
             
         query_embedding = self.model.encode(query).tolist()
         
