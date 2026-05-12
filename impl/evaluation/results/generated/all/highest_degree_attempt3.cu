@@ -1,5 +1,5 @@
 __global__ void maxDegree(const int* A, size_t N, int* maxDegree) {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
     if (idx < N) {
         int degree = 0;
         for (int i = 0; i < N; i++) {
@@ -7,8 +7,6 @@ __global__ void maxDegree(const int* A, size_t N, int* maxDegree) {
                 degree++;
             }
         }
-        if (degree > maxDegree[0]) {
-            maxDegree[0] = degree;
-        }
+        maxDegree[idx] = degree;
     }
 }

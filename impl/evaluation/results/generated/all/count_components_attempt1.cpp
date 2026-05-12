@@ -1,28 +1,31 @@
 int componentCount(vector<int> const&A, size_t N) {
-    vector<int> edgeMap(N, 0);
-    vector<int> vertexMap(N, 0);
-    int count = 0;
-#pragma omp parallel
-    {
-#pragma omp for
-        for (int i = 0; i < N; i++) {
-            if (A[i] == 1) {
-                edgeMap[i] = 1;
+    vector<bool> visited(N, false);
+    int componentCount = 0;
+#pragma omp parallel for
+    for (size_t i = 0; i < N; i++) {
+        if (!visited[i]) {
+#pragma omp critical
+            {
+                componentCount++;
             }
-        }
-#pragma omp for
-        for (int i = 0; i < N; i++) {
-            if (edgeMap[i] == 1) {
-                vertexMap[i] = 1;
+
+            queue<size_t> q;
+            q.push(i);
+            visited[i] = true;
+
+            while (!q.empty()) {
+                size_t u = q.front();
+                q.pop();
+
+                for (size_t v = 0; v < N; v++) {
+                    if (!visited[v] && A[u * N + v] == 1) {
+                        q.push(v);
+                        visited[v] = true;
+                    }
+                }
             }
         }
     }
 
-    for (int i = 0; i < N; i++) {
-        if (vertexMap[i] == 1) {
-            count++;
-        }
-    }
-
-    return count;
+    return componentCount;
 }

@@ -1,14 +1,2 @@
-int maxDegree(vector<int> const&A, size_t N) {
-    int max_degree = 0;
-#pragma omp parallel for reduction(max:max_degree)
-    for (size_t i = 0; i < N; ++i) {
-        int degree = 0;
-        for (size_t j = 0; j < N; ++j) {
-            if (A[i * N + j] == 1) {
-                ++degree;
-            }
-        }
-        max_degree = max(max_degree, degree);
-    }
-    return max_degree;
-}
+int maxDegree(vector<int>const&A,size_tN){int maxDegree=0;
+#pragma omp parallel for reduction(max:maxDegree) num_threads(4) //set the number of threads to 4 for demonstration purposes.for(int i=0;i<N;i++){int degree=0;for(int j=0;j<N;j++){if(A[i*N+j]==1)degree++;}maxDegree=max(maxDegree,degree);}return maxDegree;}

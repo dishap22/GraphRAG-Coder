@@ -1,12 +1,14 @@
-__global__ void maxDegree(const int* A, int* maxDegree) {
+__global__ void maxDegree(const int* A, size_t N, int* maxDegree) {
     int idx = threadIdx.x + blockIdx.x * blockDim.x;
     if (idx < N) {
         int degree = 0;
-        for (int j = 0; j < N; j++) {
-            if (A[idx * N + j] == 1) {
+        for (int i = 0; i < N; i++) {
+            if (A[idx * N + i] == 1) {
                 degree++;
             }
         }
-        atomicMax(maxDegree, degree);
+        if (degree > maxDegree[0]) {
+            maxDegree[0] = degree;
+        }
     }
 }
