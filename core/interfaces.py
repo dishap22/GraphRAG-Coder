@@ -72,7 +72,7 @@ class Pruner(ABC):
     Interface for pruning/filtering retrieved nodes.
     """
     @abstractmethod
-    def prune(self, nodes: List[GraphNode], query: str) -> List[GraphNode]:
+    def prune(self, nodes: List[GraphNode], query: str, driver: Any = None) -> List[GraphNode]:
         """
         Prune a list of nodes based on a specific criteria.
         :param nodes: The retrieved nodes.

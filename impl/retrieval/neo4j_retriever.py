@@ -7,6 +7,7 @@ from core.interfaces import Retriever, RetrievalStrategy, Pruner, Reranker, Grap
 from impl.retrieval.strategies.cypher_strategy import CypherRetrievalStrategy
 from impl.retrieval.strategies.hybrid_strategy import HybridRetrievalStrategy
 from impl.retrieval.strategies.vector_strategy import VectorRetrievalStrategy
+from impl.retrieval.pruners.flow_based_pruner import FlowBasedPruner
 
 class Neo4jRetriever(Retriever):
     """
@@ -32,7 +33,9 @@ class Neo4jRetriever(Retriever):
                 cypher_strategy=CypherRetrievalStrategy()
             )
         ]
-        self.pruners = pruners if pruners is not None else []
+        self.pruners = pruners if pruners is not None else [
+            FlowBasedPruner()
+        ]
         self.reranker = reranker
         
         print(f"Initializing Neo4jRetriever (connecting to {self.uri})")
@@ -69,7 +72,7 @@ class Neo4jRetriever(Retriever):
             return "Relevant snippet: Ensure OpenMP is used appropriately with #pragma omp parallel for syntax for loop parallelization."
             
         for pruner in self.pruners:
-            nodes = pruner.prune(nodes, query)
+            nodes = pruner.prune(nodes, query, self.driver)
             
         if self.reranker:
             nodes = self.reranker.rerank(nodes, query)
