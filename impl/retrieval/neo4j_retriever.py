@@ -22,9 +22,9 @@ class Neo4jRetriever(Retriever):
                  reranker: Optional[Reranker] = None):
         load_dotenv()
         # Fallback to env vars, then to defaults
-        self.uri = uri or os.getenv("NEO4J_URI", "neo4j://localhost:7687")
-        self.user = user or os.getenv("NEO4J_USER", "neo4j")
-        self.password = password or os.getenv("NEO4J_PASSWORD", "password")
+        self.uri = uri or os.getenv("NEO4J_URI", "bolt://localhost:7687")
+        self.user = user or os.getenv("NEO4J_USER", "8d8a8f52")
+        self.password = password or os.getenv("NEO4J_PASSWORD", "k_MF8N4D-FMX3jR08x8EvJZLBjzf8q9x2h44KQpYIeE")
         
         self.strategies = strategies if strategies is not None else [
             HybridRetrievalStrategy(
