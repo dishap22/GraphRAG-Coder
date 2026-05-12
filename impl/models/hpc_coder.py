@@ -115,7 +115,6 @@ class HPCCoder(GenerationModel):
         if match:
             return match.group(1).strip()
 
-
         if "```" in text:
             after_fence = text.split("```", 1)[1]
             lines = after_fence.splitlines()
@@ -123,4 +122,18 @@ class HPCCoder(GenerationModel):
                 lines = lines[1:]
             return "\n".join(lines).strip()
 
-        return text
+        # Heuristic: strip preceding conversational lines if no fence is found
+        lines = text.splitlines()
+        code_start_index = 0
+        code_indicators = {"#include", "using", "int", "void", "double", "float", "template", "__global__", "/*", "//", "size_t", "extern", "struct", "class", "namespace"}
+        
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            # If line starts with a common C++ keyword or symbol, assume code starts here
+            if any(stripped.startswith(ind) for ind in code_indicators) or (stripped.endswith("{") and "(" in stripped):
+                code_start_index = i
+                break
+        
+        return "\n".join(lines[code_start_index:]).strip()

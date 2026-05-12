@@ -553,20 +553,37 @@ def extract_function_body(generated_code: str, func_name: str) -> str:
     Returns:
         The extracted function code, or the full generated code as fallback.
     """
-    # Try to find the function by name and extract its full body with brace matching
-    # Look for the function signature
+    # 1. Try to find the function using a structured regex that looks for 
+    # logical boundaries (start of line, semicolon, or brace).
+    # This prevents greedy matching from capturing preceding #include or #define.
+    
+    # Pattern explanation:
+    # - (?:^|[\n;}}])\s* : Start of string or after a boundary
+    # - ( : Start capture group 1
+    # - (?:__global__\s+)? : Optional CUDA kernel marker
+    # - (?:[\w:*&]+(?:\s*<[\w\s,:*&]+>)?\s+)? : Optional return type (with template support)
+    # - {re.escape(func_name)} : The target function name
+    # - \s*\([^)]*\)\s*\{{ : Parameters and opening brace
     pattern = re.compile(
-        rf'((?:__global__\s+)?(?:int|void|double|float|size_t)\s+{re.escape(func_name)}\s*\([^)]*\)\s*\{{)',
-        re.DOTALL
+        rf'(?:^|[\n;}}])\s*((?:__global__\s+)?(?:[\w:*&]+(?:\s*<[\w\s,:*&]+>)?\s+)?{re.escape(func_name)}\s*\([^)]*\)\s*\{{)',
+        re.MULTILINE
     )
+    
     match = pattern.search(generated_code)
-
     if not match:
-        # Fallback: return everything (strip includes/main if present)
-        return generated_code
+        # Fallback to a slightly more lenient pattern if the above fails
+        # but still avoid matching across lines if possible
+        pattern = re.compile(
+            rf'((?:__global__\s+)?(?:[\w:*&]+(?:\s*<[\w\s,:*&]+>)?\s+){re.escape(func_name)}\s*\([^)]*\)\s*\{{)',
+            re.DOTALL
+        )
+        match = pattern.search(generated_code)
+        if not match:
+            return generated_code
 
-    start = match.start()
-    # Now find the matching closing brace
+    start = match.start(1) # Use the start of capture group 1
+    
+    # 2. Find the matching closing brace
     brace_count = 0
     pos = match.end() - 1  # Position of the opening {
     for i in range(pos, len(generated_code)):

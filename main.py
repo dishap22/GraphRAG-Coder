@@ -10,7 +10,8 @@ from impl.retrieval.strategies.cypher_strategy import CypherRetrievalStrategy
 from impl.retrieval.strategies.hybrid_strategy import HybridRetrievalStrategy
 from impl.retrieval.strategies.vector_strategy import VectorRetrievalStrategy
 from impl.retrieval.pruners.flow_based_pruner import FlowBasedPruner
-from impl.retrieval.rerankers.cross_encoder_reranker import CrossEncoderReranker
+from impl.retrieval.rerankers.reliability_reranker import ReliabilityReranker
+
 
 
 # Load environment variables at startup
@@ -46,11 +47,12 @@ def get_retriever(run_name: str):
         pruners = [FlowBasedPruner()]
     elif run_name == "rerank":
         strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
-        reranker = CrossEncoderReranker()
+        reranker = ReliabilityReranker()
+        pruners = []  # Disable pruners for rerank mode
     elif run_name == "all":
         strategies = [HybridRetrievalStrategy(VectorRetrievalStrategy(), CypherRetrievalStrategy())]
         pruners = [FlowBasedPruner()]
-        reranker = CrossEncoderReranker()
+        reranker = ReliabilityReranker()
 
     return Neo4jRetriever(strategies=strategies, pruners=pruners, reranker=reranker)
 

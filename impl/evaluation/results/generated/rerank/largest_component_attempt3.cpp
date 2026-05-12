@@ -1,0 +1,2 @@
+int largestComponent(vector<int>const&A,size_tN){int largest=0;
+#pragma omp parallel for reduction(max:largest) shared(A,N) num_threads(4) {int local_largest=0;for(size_t i=0;i<N;i++){for(size_t j=0;j<N;j++){if(A[i*N+j]){local_largest++;}}}largest=max(largest,local_largest);}return largest;}
