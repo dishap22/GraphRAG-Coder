@@ -199,7 +199,7 @@ Seven distinct BFS variants were modelled as `AlgorithmVariant` nodes, each carr
 - *Serial BFS* — the canonical FIFO queue implementation from Cormen et al., providing the correctness baseline
 - *Top-Down BFS* — frontier-push traversal efficient for small frontiers, using CSR adjacency
 - *Bottom-Up BFS* — unvisited-vertex-pull traversal that avoids redundant edge checks when frontiers are large
-- *Direction-Optimizing BFS* — the Beamer et al. hybrid that dynamically switches between top-down and bottom-up based on the ratio of frontier edges to total graph edges
+- *Direction-Optimizing BFS* — the Beamer et al. hybrid #cite(<6468458>) that dynamically switches between top-down and bottom-up based on the ratio of frontier edges to total graph edges
 - *Parallel BFS with OpenMP* — shared-memory parallelisation using `#pragma omp parallel for` with CAS-based parent assignment
 - *Parallel BFS with CUDA* — GPU-accelerated BFS using `atomicCAS` for concurrent frontier management across thousands of threads
 - *Delta-Stepping BFS* — bucket-based generalisation supporting weighted graphs
