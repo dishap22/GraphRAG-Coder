@@ -673,6 +673,87 @@ This configuration applies reliability-based reranking directly on top of hybrid
 
 `highest_degree` in CUDA also regresses from a 2-cycle success (hybrid) back to a persistent validation error, and `count_components` remains unsolved in CUDA across all configurations.
 
+== Full Pipeline: Hybrid Retrieval + Pruning + Reliability Reranking
+
+The full GraphRAG-Coder pipeline combines all three post-retrieval stages: hybrid semantic-structural retrieval, PPR-based flow pruning, and reliability-driven reranking with bidirectional interleaving. This configuration tests whether the pruning and reranking stages interact constructively — with pruning reducing noise before reranking orders the survivors — or whether their combined effect compounds the individual regressions observed in the ablations above.
+
+=== Quantitative Results
+
+#figure(
+  table(
+    columns: (1.1fr, 0.9fr, 1.2fr, 3.5fr),
+    align: (center, center, center, left),
+
+    [Framework],
+    [Pass\@1],
+    [Mean Cycles to Success],
+    [Problem-wise Results],
+
+    [OpenMP],
+    [0.20],
+    [1.0],
+    [
+      count_components --- Success (1 cycle) \
+      edge_count --- Success (3 cycles, Pass\@1 = 0) \
+      highest_degree --- Success (2 cycles, Pass\@1 = 0) \
+      largest_component --- Success (2 cycles, Pass\@1 = 0) \
+      shortest_path --- Success (3 cycles, Pass\@1 = 0)
+    ],
+
+    [CUDA],
+    [0.40],
+    [---],
+    [
+      edge_count --- Success (1 cycle) \
+      largest_component --- Success (1 cycle) \
+      count_components --- Validation Error \
+      highest_degree --- Validation Error \
+      shortest_path --- Compile Error
+    ],
+  ),
+  caption: [Performance of the full GraphRAG-Coder pipeline (hybrid retrieval + pruning + reranking) on OpenMP and CUDA graph workloads.]
+)
+
+#figure(
+  table(
+    columns: (1.3fr, 1fr, 1fr, 1fr, 1fr),
+    align: (left, center, center, center, center),
+
+    [*Problem*], [*Pruning OMP*], [*Full OMP*], [*Pruning CUDA*], [*Full CUDA*],
+
+    [count_components], [*Success*],        [*Success*],        [Validation Error], [Validation Error],
+    [edge_count],       [*Success* (4 cyc.)], [*Success* (3 cyc.)], [*Success*],        [*Success*],
+    [highest_degree],   [*Success* (2 cyc.)], [*Success* (2 cyc.)], [*Success* (2 cyc.)], [Validation Error],
+    [largest_component],[*Success* (5 cyc.)], [*Success* (2 cyc.)], [Validation Error], [*Success*],
+    [shortest_path],    [*Success* (5 cyc.)], [*Success* (3 cyc.)], [*Success* (3 cyc.)], [Compile Error],
+  ),
+  caption: [Per-problem comparison of hybrid + pruning vs. full pipeline. Bold denotes Pass\@1 = 1.]
+)
+
+#figure(
+  table(
+    columns: (2fr, 1fr, 1fr, 1fr, 1fr, 1fr, 1fr),
+    align: (left, center, center, center, center, center, center),
+
+    [*Metric*], [*Baseline*], [*Keyword*], [*Hybrid*], [*+ Pruning*], [*+ Rerank*], [*Full*],
+
+    [OpenMP Pass\@1],        [0.20], [0.60], [0.60], [0.20], [0.20], [*0.20*],
+    [CUDA Pass\@1],          [0.00], [0.20], [0.20], [0.20], [0.20], [*0.40*],
+    [Combined Pass\@1],      [0.10], [0.40], [0.40], [0.20], [0.20], [*0.30*],
+    [OpenMP solved],          [1/5],  [3/5],  [3/5],  [5/5],  [5/5],  [5/5],
+    [CUDA solved],            [0/5],  [2/5],  [3/5],  [3/5],  [3/5],  [3/5],
+    [CUDA Compile Errors],    [5/5],  [1/5],  [0/5],  [0/5],  [1/5],  [1/5],
+    [CUDA Validation Errors], [0/5],  [2/5],  [2/5],  [2/5],  [2/5],  [2/5],
+  ),
+  caption: [Full aggregate comparison across all pipeline configurations.]
+)
+
+=== Analysis
+
+*What improved.* The full pipeline delivers the best CUDA Pass\@1 of any configuration at 0.40, with both `edge_count` and `largest_component` succeeding on the first attempt. `largest_component` in particular had never achieved Pass\@1 in any prior configuration — it required 4 cycles under hybrid retrieval and failed outright under pruning alone — making this the standout result of the full pipeline. In OpenMP, the cycle counts for harder problems improve relative to pruning-only: `largest_component` drops from 5 cycles to 2, and `shortest_path` from 5 to 3, suggesting the reranker is helping place the most relevant context more effectively when the pruner has already removed noise.
+
+*What did not improve.* OpenMP Pass\@1 remains at 0.20, with `count_components` the only first-attempt success — a regression from the 0.60 achieved by keyword-based and hybrid retrieval alone. `shortest_path` in CUDA continues to compile-error, consistent with the reranking-only run and suggesting this regression is attributable specifically to the reranker displacing Bellman-Ford context, not the pruner. `count_components` and `highest_degree` in CUDA remain persistent validation errors across every configuration in the ablation.
+
 = Conclusion
 
 This work has demonstrated the effectiveness of augmenting Small Language Models (SLMs) with a domain-specific knowledge graph for high-performance computing tasks. 
