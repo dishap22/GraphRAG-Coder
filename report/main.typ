@@ -113,8 +113,8 @@ Our evaluation focused on compilation success, functional correctness, and the q
     [2.7],
     [
       edge_count — Success \
-      highest_degree — Validation Error \
-      largest_component — Validation Error \
+      highest_degree — Success (2 cycles) \
+      largest_component — Success (5 cycles) \
       count_components — Validation Error \
       shortest_path — Compile Error
     ],
@@ -139,13 +139,13 @@ Our analysis of the generated code across multiple attempts reveals nuanced patt
 
 === OpenMP: Partial Correctness with Race Conditions
 
-The single successful OpenMP case (edge_count) demonstrates that HPC-Coder correctly understands:
+The successful OpenMP cases (edge_count, highest_degree, and largest_component) demonstrate that HPC-Coder correctly understands:
 
 - Basic parallel loop directives and their correct application to embarrassingly parallel workloads
 - Reduction clause semantics for aggregation patterns
 - Proper use of `#pragma omp parallel for reduction(+:count)` for thread-safe counting
 
-However, failed OpenMP cases reveal systematic weaknesses:
+However, failures in early attempts and the remaining failure cases reveal systematic weaknesses:
 
 *Unsafe nested parallelization and data races:* The count_components implementation uses nested `#pragma omp parallel for` directives without synchronization on the shared `visited` vector. Multiple threads can simultaneously check and modify `visited[j]`, causing race conditions that manifest as validation errors. The model appears to treat each parallel loop independently without understanding their interaction.
 
@@ -442,7 +442,7 @@ As a first step toward full knowledge-graph-augmented generation, we evaluated a
 
 === Analysis
 
-*What improved.* The structured retrieval context produced substantial gains across both frameworks. OpenMP Pass\@1 tripled from 0.20 to 0.60, and all three successes were achieved on the first generation attempt — indicating that the injected BFS variant and synchronization context was sufficient to correct the race conditions and memory indexing errors that plagued the baseline. In CUDA, compile errors dropped from 5/5 to 1/5, and one problem (`edge_count`) succeeded on the first attempt, bringing CUDA Pass\@1 from 0.00 to 0.20. The knowledge graph context appears to have given the model the scaffolding it needed for host-device memory management and kernel launch syntax, which were the dominant compile-time failure modes in the baseline.
+*What improved.* The structured retrieval context produced substantial gains across both frameworks. OpenMP Pass\@1 tripled from 0.20 to 0.60, and all three successes were achieved on the first generation attempt — indicating that the injected BFS variant and synchronization context was sufficient to correct the race conditions and memory indexing errors that often required multiple self-correction cycles in the baseline. In CUDA, compile errors dropped from 5/5 to 1/5, and one problem (`edge_count`) succeeded on the first attempt, bringing CUDA Pass\@1 from 0.00 to 0.20. The knowledge graph context appears to have given the model the scaffolding it needed for host-device memory management and kernel launch syntax, which were the dominant compile-time failure modes in the baseline.
 
 Notably, `largest_component` in CUDA eventually succeeded after 4 cycles, but does not count toward Pass\@1. It does demonstrate that for more complex graph algorithms, iterative self-correction can recover correctness even when the first attempt fails, and the retrieval context at least produces compilable, runnable kernels.
 
@@ -601,7 +601,7 @@ This configuration extends hybrid encoding with a flow-based graph pruning step 
     [OpenMP Pass\@1],         [0.20], [0.60], [0.60], [*0.20*],
     [CUDA Pass\@1],           [0.00], [0.20], [0.20], [*0.20*],
     [Combined Pass\@1],       [0.10], [0.40], [0.40], [*0.20*],
-    [OpenMP Eventually Solved],  [1/5],  [3/5],  [3/5],  [5/5],
+    [OpenMP Eventually Solved],  [3/5],  [3/5],  [4/5],  [5/5],
     [CUDA Eventually Solved],    [0/5],  [2/5],  [3/5],  [3/5],
     [CUDA Compile Errors],     [5/5],  [1/5],  [0/5],  [0/5],
     [CUDA Validation Errors],  [0/5],  [2/5],  [2/5],  [2/5],
@@ -677,15 +677,15 @@ This configuration applies reliability-based reranking directly on top of hybrid
 #figure(
   table(
     columns: (2fr, 1fr, 1fr, 1fr, 1fr),
-    align: (left, center, center, center, center, center),
+    align: (left, center, center, center, center),
 
     [*Metric*], [*Baseline*], [*Keyword*], [*Hybrid*], [*Hybrid + Rerank*],
 
     [OpenMP Pass\@1],        [0.20], [0.60], [0.60], [*0.20*],
     [CUDA Pass\@1],          [0.00], [0.20], [0.20], [*0.20*],
     [Combined Pass\@1],      [0.10], [0.40], [0.40], [*0.20*],
-    [OpenMP Eventually Solved],          [1/5],  [3/5],  [3/5],  [5/5],
-    [CUDA Eventually Solved],            [0/5],  [2/5],  [3/5],  [3/5],
+    [OpenMP Eventually Solved],          [3/5],  [3/5],  [4/5],  [5/5],
+    [CUDA Eventually Solved],            [0/5],  [2/5],  [3/5],  [2/5],
     [CUDA Compile Errors],    [5/5],  [1/5],  [0/5],  [1/5],
     [CUDA Validation Errors], [0/5],  [2/5],  [2/5],  [2/5],
   ),
@@ -767,8 +767,8 @@ The full GraphRAG-Coder pipeline combines all three post-retrieval stages: hybri
     [OpenMP Pass\@1],        [0.20], [0.60], [0.60], [0.20], [0.20], [*0.20*],
     [CUDA Pass\@1],          [0.00], [0.20], [0.20], [0.20], [0.20], [*0.40*],
     [Combined Pass\@1],      [0.10], [0.40], [0.40], [0.20], [0.20], [*0.30*],
-    [OpenMP Eventually Solved],          [1/5],  [3/5],  [3/5],  [5/5],  [5/5],  [5/5],
-    [CUDA Eventually Solved],            [0/5],  [2/5],  [3/5],  [3/5],  [3/5],  [3/5],
+    [OpenMP Eventually Solved],          [3/5],  [3/5],  [4/5],  [5/5],  [5/5],  [5/5],
+    [CUDA Eventually Solved],            [0/5],  [2/5],  [3/5],  [3/5],  [2/5],  [2/5],
     [CUDA Compile Errors],    [5/5],  [1/5],  [0/5],  [0/5],  [1/5],  [1/5],
     [CUDA Validation Errors], [0/5],  [2/5],  [2/5],  [2/5],  [2/5],  [2/5],
   ),
