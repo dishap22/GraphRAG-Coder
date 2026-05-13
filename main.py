@@ -11,6 +11,7 @@ from impl.retrieval.strategies.hybrid_strategy import HybridRetrievalStrategy
 from impl.retrieval.strategies.vector_strategy import VectorRetrievalStrategy
 from impl.retrieval.pruners.flow_based_pruner import FlowBasedPruner
 from impl.retrieval.rerankers.reliability_reranker import ReliabilityReranker
+from impl.models.gemini_model import GeminiModel
 
 
 
@@ -23,6 +24,9 @@ def get_model(model_name: str):
     """
     if model_name.lower() == "hpc-coder":
         return HPCCoder()
+    elif "gemini" in model_name.lower():
+        api_model_name = "gemini-3-flash-preview"
+        return GeminiModel(model_name=api_model_name)
     else:
         raise ValueError(f"Unknown model: {model_name}")
 

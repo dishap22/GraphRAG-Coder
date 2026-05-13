@@ -1,0 +1,60 @@
+# gemini.config.yaml — Configuration for Gemini 3 Flash benchmarking
+#
+# Usage:
+#   python main.py eval --config gemini.config.yaml
+#   python main.py eval-baseline --config gemini.config.yaml
+
+# Which benchmark suite(s) to run: "openmp", "cuda", or "all"
+suite: "cuda"
+
+name: "gemini" 
+# run_name will be "gemini" unless overridden
+run_name: "all"
+
+# Common settings
+evals_dir: "data/evals"
+matrix_size: 512
+num_iterations: 10
+timeout_seconds: 45 # Increased timeout for API latency
+max_retries: 5
+save_generated_code: true
+generated_code_dir: "impl/evaluation/results/generated/gemini"
+
+# OpenMP-specific settings
+openmp:
+  compiler: "g++"
+  compile_flags: ["-fopenmp", "-pthread", "-O3", "-std=c++17"]
+  impl_dir: null
+  output_csv: "impl/evaluation/results/gemini_summary_omp.csv"
+  log_file: "impl/evaluation/results/gemini_benchmark_omp.log"
+
+# CUDA-specific settings
+cuda:
+  compiler: "nvcc"
+  compile_flags: ["-O3", "-std=c++17", "-allow-unsupported-compiler"]
+  impl_dir: null
+  output_csv: "impl/evaluation/results/gemini_summary_cuda.csv"
+  log_file: "impl/evaluation/results/gemini_benchmark_cuda.log"
+
+# Model settings
+model:
+  name: "gemini-3-flash"
+  skip_model: false
+
+# Hardware specifications (same as base config)
+hardware:
+  cpu:
+    name: "AMD Ryzen 7 6800HS"
+    cores: 8
+    threads: 16
+    base_clock_ghz: 3.2
+    boost_clock_ghz: 4.7
+    peak_gflops_fp64: 300.8
+    peak_gflops_fp32: 601.6
+    memory_bandwidth_gbs: 51.2
+  gpu:
+    name: "AMD Radeon 680M (iGPU)"
+    compute_units: 12
+    peak_gflops_fp32: 3379.0
+    peak_gflops_fp64: 211.0
+    memory_bandwidth_gbs: 51.2

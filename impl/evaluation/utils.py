@@ -430,6 +430,9 @@ def aggregate_results(results: List[Dict[str, Any]],
         "Std_Dev",
         "Speedup_Ratio",
         "Hardware_Utilization",
+        "LLM_Latency",
+        "Input_Tokens",
+        "Output_Tokens",
         "Status",
     ]
 
@@ -715,6 +718,9 @@ def benchmark_problem(
         "Std_Dev": 0.0,
         "Speedup_Ratio": "N/A",
         "Hardware_Utilization": "N/A",
+        "LLM_Latency": 0.0,
+        "Input_Tokens": 0,
+        "Output_Tokens": 0,
         "Status": "Unknown",
     }
 
@@ -849,6 +855,9 @@ def benchmark_with_retries(
                 "Std_Dev": 0.0,
                 "Speedup_Ratio": "N/A",
                 "Hardware_Utilization": "N/A",
+                "LLM_Latency": 0.0,
+                "Input_Tokens": 0,
+                "Output_Tokens": 0,
                 "Status": "No Implementation",
             }
 
@@ -874,6 +883,14 @@ def benchmark_with_retries(
             matrix_size=matrix_size,
             num_iterations=num_iterations,
         )
+
+        # Capture LLM metrics if available
+        if hasattr(model, 'last_latency'):
+            result["LLM_Latency"] = round(model.last_latency, 4)
+        if hasattr(model, 'last_input_tokens'):
+            result["Input_Tokens"] = model.last_input_tokens
+        if hasattr(model, 'last_output_tokens'):
+            result["Output_Tokens"] = model.last_output_tokens
 
         # Track self-correction metrics
         if result["Status"] == "Success":
