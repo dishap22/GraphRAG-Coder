@@ -395,7 +395,7 @@ As a first step toward full knowledge-graph-augmented generation, we evaluated a
 
     [CUDA],
     [0.20],
-    [—],
+    [2.5],
     [
       edge_count — Success (1 cycle) \
       largest_component — Success (4 cycles, Pass\@1 = 0) \
@@ -416,8 +416,8 @@ As a first step toward full knowledge-graph-augmented generation, we evaluated a
 
     [count_components], [Validation Error], [*Success*], [Compile Error], [Compile Error],
     [edge_count],       [*Success*],        [*Success*], [Compile Error], [*Success*],
-    [highest_degree],   [Validation Error], [*Success*], [Compile Error], [Validation Error],
-    [largest_component],[Validation Error], [Compile Error], [Compile Error], [*Success*],
+    [highest_degree],   [Success (2 cyc.)], [*Success*], [Compile Error], [Validation Error],
+    [largest_component],[Success (5 cyc.)], [Compile Error], [Compile Error], [Success (4 cyc.)],
     [shortest_path],    [Compile Error],    [Compile Error], [Compile Error], [Validation Error],
   ),
   caption: [Per-problem comparison of baseline vs. keyword-based semantic retrieval outcomes.]
@@ -470,7 +470,7 @@ The hybrid encoding approach combines keyword-based semantic retrieval with dens
 
     [OpenMP],
     [0.60],
-    [1.0],
+    [1.75],
     [
       count_components — Success (1 cycle) \
       edge_count — Success (1 cycle) \
@@ -481,7 +481,7 @@ The hybrid encoding approach combines keyword-based semantic retrieval with dens
 
     [CUDA],
     [0.20],
-    [—],
+    [2.3],
     [
       shortest_path — Success (1 cycle) \
       edge_count — Success (2 cycles, Pass\@1 = 0) \
@@ -501,10 +501,10 @@ The hybrid encoding approach combines keyword-based semantic retrieval with dens
     [*Problem*], [*Graph-Trav. OMP*], [*Hybrid OMP*], [*Graph-Trav. CUDA*], [*Hybrid CUDA*],
 
     [count_components], [*Success*],     [*Success*],        [Compile Error],    [Validation Error],
-    [edge_count],       [*Success*],     [*Success*],        [*Success*],        [*Success* (2 cyc.)],
+    [edge_count],       [*Success*],     [*Success*],        [*Success*],        [Success (2 cyc.)],
     [highest_degree],   [*Success*],     [*Success*],        [Validation Error], [Validation Error],
     [largest_component],[Compile Error], [Compile Error],    [*Success* (4 cyc.)], [*Success* (4 cyc.)],
-    [shortest_path],    [Compile Error], [*Success* (4 cyc.)], [Validation Error], [*Success*],
+    [shortest_path],    [Compile Error], [Success (4 cyc.)], [Validation Error], [*Success*],
   ),
   caption: [Per-problem comparison of keyword-based semantic retrieval vs. hybrid syntactic + semantic retrieval. Bold denotes Pass\@1 = 1.]
 )
@@ -552,7 +552,7 @@ This configuration extends hybrid encoding with a flow-based graph pruning step 
 
     [OpenMP],
     [0.20],
-    [1.0],
+    [3.4],
     [
       count_components --- Success (1 cycle) \
       edge_count --- Success (4 cycles, Pass\@1 = 0) \
@@ -563,7 +563,7 @@ This configuration extends hybrid encoding with a flow-based graph pruning step 
 
     [CUDA],
     [0.20],
-    [—],
+    [2.0],
     [
       edge_count --- Success (1 cycle) \
       highest_degree --- Success (2 cycles, Pass\@1 = 0) \
@@ -635,7 +635,7 @@ This configuration applies reliability-based reranking directly on top of hybrid
 
     [OpenMP],
     [0.20],
-    [1.0],
+    [3.6],
     [
       highest_degree --- Success (1 cycle) \
       count_components --- Success (3 cycles, Pass\@1 = 0) \
@@ -646,7 +646,7 @@ This configuration applies reliability-based reranking directly on top of hybrid
 
     [CUDA],
     [0.20],
-    [---],
+    [1.5],
     [
       edge_count --- Success (1 cycle) \
       largest_component --- Success (2 cycles, Pass\@1 = 0) \
@@ -665,11 +665,11 @@ This configuration applies reliability-based reranking directly on top of hybrid
 
     [*Problem*], [*Hybrid OMP*], [*Rerank OMP*], [*Hybrid CUDA*], [*Rerank CUDA*],
 
-    [count_components], [*Success*],        [*Success* (3 cyc.)],  [Validation Error], [Validation Error],
-    [edge_count],       [*Success*],        [*Success* (5 cyc.)],  [*Success* (2 cyc.)], [*Success*],
+    [count_components], [*Success*],        [Success (3 cyc.)],  [Validation Error], [Validation Error],
+    [edge_count],       [*Success*],        [Success (5 cyc.)],  [Success (2 cyc.)], [*Success*],
     [highest_degree],   [*Success*],        [*Success*],         [Validation Error], [Validation Error],
-    [largest_component],[Compile Error],    [*Success* (5 cyc.)],  [*Success* (4 cyc.)], [*Success* (2 cyc.)],
-    [shortest_path],    [*Success* (4 cyc.)], [*Success* (4 cyc.)],  [*Success*],        [Compile Error],
+    [largest_component],[Compile Error],    [Success (5 cyc.)],  [Success (4 cyc.)], [Success (2 cyc.)],
+    [shortest_path],    [Success (4 cyc.)], [Success (4 cyc.)],  [*Success*],        [Compile Error],
   ),
   caption: [Per-problem comparison of hybrid retrieval vs. hybrid retrieval + reranking. Bold denotes Pass\@1 = 1.]
 )
@@ -718,7 +718,7 @@ The full GraphRAG-Coder pipeline combines all three post-retrieval stages: hybri
 
     [OpenMP],
     [0.20],
-    [1.0],
+    [2.2],
     [
       count_components --- Success (1 cycle) \
       edge_count --- Success (3 cycles, Pass\@1 = 0) \
@@ -729,7 +729,7 @@ The full GraphRAG-Coder pipeline combines all three post-retrieval stages: hybri
 
     [CUDA],
     [0.40],
-    [---],
+    [1.0],
     [
       edge_count --- Success (1 cycle) \
       largest_component --- Success (1 cycle) \
@@ -749,10 +749,10 @@ The full GraphRAG-Coder pipeline combines all three post-retrieval stages: hybri
     [*Problem*], [*Pruning OMP*], [*Full OMP*], [*Pruning CUDA*], [*Full CUDA*],
 
     [count_components], [*Success*],        [*Success*],        [Validation Error], [Validation Error],
-    [edge_count],       [*Success* (4 cyc.)], [*Success* (3 cyc.)], [*Success*],        [*Success*],
-    [highest_degree],   [*Success* (2 cyc.)], [*Success* (2 cyc.)], [*Success* (2 cyc.)], [Validation Error],
-    [largest_component],[*Success* (5 cyc.)], [*Success* (2 cyc.)], [Validation Error], [*Success*],
-    [shortest_path],    [*Success* (5 cyc.)], [*Success* (3 cyc.)], [*Success* (3 cyc.)], [Compile Error],
+    [edge_count],       [Success (4 cyc.)], [Success (3 cyc.)], [*Success*],        [*Success*],
+    [highest_degree],   [Success (2 cyc.)], [Success (2 cyc.)], [Success (2 cyc.)], [Validation Error],
+    [largest_component],[Success (5 cyc.)], [Success (2 cyc.)], [Validation Error], [*Success*],
+    [shortest_path],    [Success (5 cyc.)], [Success (3 cyc.)], [Success (3 cyc.)], [Compile Error],
   ),
   caption: [Per-problem comparison of hybrid + pruning vs. full pipeline. Bold denotes Pass\@1 = 1.]
 )
@@ -797,7 +797,7 @@ To contextualize the performance of GraphRAG-Coder, we perform a head-to-head co
     [CUDA Eventual Success], [40%], [100%],
     [Avg. Latency (OpenMP)], [13.46s], [227.62s],
     [Avg. Latency (CUDA)], [19.36s], [206.25s],
-    [Avg. Input Tokens], [315], [255],
+    [Avg. Input Tokens], [315], [269],
     [Avg. Output Tokens], [408], [378],
     [Parameters], [1.3B], [Undisclosed (public estimates say order of trillions)],
     [Operational Cost], [Free (Local)], [\$0.50 / \$3.00 (per 1M)],
@@ -808,7 +808,7 @@ To contextualize the performance of GraphRAG-Coder, we perform a head-to-head co
 
 The results highlight the primary value proposition of the GraphRAG-Coder framework. While Gemini 3 Flash achieves higher first-attempt accuracy (Pass\@1), GraphRAG-Coder achieves **parity in eventual solvability** for OpenMP workloads (100%) within the retry budget. Furthermore, it delivers this performance with significantly lower latency — averaging under 20 seconds per kernel generation compared to over 200 seconds for the frontier model in our evaluation environment via the API. This ~10x latency advantage, combined with zero per-token operational costs and the ability to run entirely on-premise, makes the GraphRAG-SLM approach highly suitable for high-frequency optimization loops and sensitive HPC environments where external API dependencies are prohibited.
 
-The slightly higher input token count for GraphRAG-Coder (315 vs 255) is attributable to the injection of structured knowledge graph context; however, this overhead is negligible compared to the inference speedup gained by using a 1.3B parameter model.
+The slightly higher input token count for GraphRAG-Coder (315 vs 269) is attributable to the injection of structured knowledge graph context; however, this overhead is negligible compared to the inference speedup gained by using a 1.3B parameter model.
 
 Google has not officially disclosed the parameter count of Gemini 3. However, public estimates and community speculation suggest that the model may operate at a substantially larger scale (reportedly on the order of trillions of parameters). While these figures are unverified, they provide qualitative context for comparing the computational scale of frontier proprietary models against the 1.3B-parameter HPC-Coder model used in this work.
 
