@@ -18,6 +18,16 @@
       organization: [CSTAR, IIIT Hyderabad],
       email: "sachi.rao@students.iiit.ac.in"
     ),
+    (
+      name: "Kishore Kothapalli",
+      organization: [CSTAR, IIIT Hyderabad],
+      email: "kkishore@iiit.ac.in"
+    ),
+    (
+      name: "Suresh Purini",
+      organization: [CSG, IIIT Hyderabad],
+      email: "suresh.purini@iiit.ac.in"
+    ),
   ),
   index-terms: ("High-Performance Computing", "Graphs", "Knowledge Graphs", "SLMs"),
   bibliography: bibliography("refs.bib"),
