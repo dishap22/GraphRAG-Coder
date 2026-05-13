@@ -1,0 +1,6 @@
+Problem_Name,Pass@1,Cycles_to_Success,Mean_Time,Std_Dev,Speedup_Ratio,Hardware_Utilization,LLM_Latency,Input_Tokens,Output_Tokens,Status
+count_components,0,5,0.0,0.0,N/A,N/A,23.4727,317,509,Validation Error
+edge_count,0,2,0.000105642,5.015e-06,N/A,2.481 GFLOPS (0.1% peak) | 9.926 GB/s (19.4% BW),11.0888,322,256,Success
+highest_degree,0,5,0.0,0.0,N/A,N/A,26.9145,332,716,Validation Error
+largest_component,1,1,0.001636387,1.4929e-05,N/A,0.160 GFLOPS (0.0% peak) | 0.641 GB/s (1.3% BW),20.3207,334,573,Success
+shortest_path,0,5,0.0,0.0,N/A,N/A,15.0098,348,355,Compile Error

@@ -2,6 +2,7 @@ from core.interfaces import GenerationModel
 import torch
 from typing import Optional
 from transformers import pipeline
+import time
 
 class HPCCoder(GenerationModel):
     """
@@ -12,6 +13,15 @@ class HPCCoder(GenerationModel):
         self.model_name = model_name
         self.device = device
         self.generator = None
+        
+        # Metrics tracking
+        self.last_latency = 0.0
+        self.last_input_tokens = 0
+        self.last_output_tokens = 0
+        self.total_input_tokens = 0
+        self.total_output_tokens = 0
+        self.total_latency = 0.0
+        
         print(f"HPCCoder initialized with model: {self.model_name} (ready for lazy load).")
 
     def load(self):
@@ -87,6 +97,7 @@ class HPCCoder(GenerationModel):
 
         # Generate the text
         # These generation parameters could be made configurable later
+        start_time = time.time()
         response = self.generator(
             formatted_prompt,
             max_new_tokens=4096,
@@ -96,11 +107,26 @@ class HPCCoder(GenerationModel):
             return_full_text=False,
             clean_up_tokenization_spaces=False
         )
+        self.last_latency = time.time() - start_time
+        self.total_latency += self.last_latency
 
-        generated_code = response[0]['generated_text'].strip()
+        raw_generated = response[0]['generated_text']
+        
+        # Token counts using the pipeline's tokenizer
+        if hasattr(self.generator, 'tokenizer'):
+            input_tokens = self.generator.tokenizer.encode(formatted_prompt)
+            output_tokens = self.generator.tokenizer.encode(raw_generated)
+            self.last_input_tokens = len(input_tokens)
+            self.last_output_tokens = len(output_tokens)
+            self.total_input_tokens += self.last_input_tokens
+            self.total_output_tokens += self.last_output_tokens
+
+        generated_code = raw_generated.strip()
         # Handle special tokenizer characters for spaces and newlines
         generated_code = generated_code.replace("Ġ", " ").replace("Ċ", "\n").strip()
         generated_code = self._extract_code_block(generated_code)
+        
+        print(f"HPCCoder generated {len(generated_code)} chars ({self.last_output_tokens} tokens) in {self.last_latency:.2f}s.")
         return generated_code
 
     def _extract_code_block(self, text: str) -> str:
