@@ -310,7 +310,7 @@ These queries demonstrate that the graph can surface not just code but the surro
 
 #figure(
   image("GraphRAG-Coder.png", width: 90%),
-  caption: [The GraphRAG-Coder retrieval and generation pipeline (high-resolution version available #link("https://drive.google.com/file/d/1CZm_2G-BVqUaHImeHfffSAmhCCW0BopR/view?usp=sharing")[here]). The process involves hybrid semantic-structural retrieval from a Neo4j knowledge graph, followed by flow-based pruning and reliability-driven reranking to provide high-density context to the SLM.],
+  caption: [Overview of the GraphRAG-Coder architecture showing hybrid semantic-structural retrieval, multi-hop subgraph expansion, flow-based pruning, reliability reranking, and iterative SLM-based HPC code generation (high-resolution version available #link("https://drive.google.com/file/d/1CZm_2G-BVqUaHImeHfffSAmhCCW0BopR/view?usp=sharing")[here]).],
   placement: top,
   scope: "parent",
 ) <fig:pipeline>
@@ -358,7 +358,7 @@ the reranker applies a bidirectional interleaving reordering. This strategy plac
 
 = Results and Ablations
 
-We distinguish between: (i) *Pass\@1 correctness* (successful first attempt), and (ii) *eventual solvability* within the 5-attempt retry budget.
+We evaluate our GraphRAG-Coder pipeline on parallel graph kernels derived from the ParEval benchmark suite #cite(<Nichols_2024>). We distinguish between: (i) *Pass\@1 correctness* (successful first attempt), and (ii) *eventual solvability* within the 5-attempt retry budget.
 
 == Keyword-Based Semantic Retrieval
 
