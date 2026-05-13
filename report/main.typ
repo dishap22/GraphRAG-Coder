@@ -302,7 +302,14 @@ These queries demonstrate that the graph can surface not just code but the surro
 
 = Methodology
 
-To address the insufficiency of parametric knowledge for specialized HPC optimizations #cite(<Athale_2025>), we implement a multi-stage GraphRAG retrieval pipeline to ensure HPC domain knowledge is explicitly available to the LLM. 
+#figure(
+  image("GraphRAG-Coder.png", width: 90%),
+  caption: [The GraphRAG-Coder retrieval and generation pipeline (high-resolution version available #link("https://drive.google.com/file/d/1CZm_2G-BVqUaHImeHfffSAmhCCW0BopR/view?usp=sharing")[here]). The process involves hybrid semantic-structural retrieval from a Neo4j knowledge graph, followed by flow-based pruning and reliability-driven reranking to provide high-density context to the SLM.],
+  placement: top,
+  scope: "parent",
+) <fig:pipeline>
+
+To address the insufficiency of parametric knowledge for specialized HPC optimizations #cite(<Athale_2025>), we implement a multi-stage GraphRAG retrieval pipeline (illustrated in @fig:pipeline) to ensure HPC domain knowledge is explicitly available to the LLM. 
 
 == Retrieval Pipeline Architecture
 The retrieval architecture is designed to provide algorithmically relevant context while mitigating the "context overload" typical of traditional RAG systems #cite(<chen2025pathragpruninggraphbasedretrieval>). The pipeline follows a three-stage process:
