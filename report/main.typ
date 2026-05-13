@@ -251,6 +251,12 @@ Six `Abstraction` nodes capture the Ligra framework interface: `EDGEMAP`, `EDGEM
 
 == Graph Schema and Storage
 
+#figure(
+  image("schema.png", width: 100%),
+  caption: [Schema of the HPC knowledge graph, showing relationships between algorithms, optimization strategies, and hardware-aware primitives.],
+) <fig:schema>
+
+
 The knowledge graph was stored in Neo4j, a native graph database, using Cypher for both schema definition and querying. The choice of a native graph database rather than a relational or document store was motivated by the need to perform efficient multi-hop traversal: a query for BFS synchronization context, for instance, traverses `Algorithm → AlgorithmVariant → Optimization → DataStructure` in a single path query, which would require multiple joins in a relational model.
 
 The full knowledge graph as constructed contains the node counts summarised below.
@@ -310,7 +316,7 @@ These queries demonstrate that the graph can surface not just code but the surro
 
 #figure(
   image("GraphRAG-Coder.png", width: 90%),
-  caption: [Overview of the GraphRAG-Coder architecture showing hybrid semantic-structural retrieval, multi-hop subgraph expansion, flow-based pruning, reliability reranking, and iterative SLM-based HPC code generation (high-resolution version available #link("https://drive.google.com/file/d/1CZm_2G-BVqUaHImeHfffSAmhCCW0BopR/view?usp=sharing")[here]).],
+  caption: [Overview of the GraphRAG-Coder architecture showing hybrid semantic-structural retrieval, multi-hop subgraph expansion, flow-based pruning, reliability reranking, and iterative SLM-based HPC code generation (high-resolution version available #link("https://drive.google.com/file/d/19FRR8OFFdbwtknYL2Atm-Bydj7nJcvO5/view?usp=sharing")[here]).],
   placement: top,
   scope: "parent",
 ) <fig:pipeline>
