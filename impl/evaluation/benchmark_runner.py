@@ -153,6 +153,8 @@ class BenchmarkRunner:
         retriever=None,
         retrieval_model=None,
         use_rag: bool = True,
+        filter_problems: Optional[List[str]] = None,
+        append_results: bool = False,
     ) -> Dict[str, List[Dict[str, Any]]]:
         """
         Run the selected benchmark suite(s).
@@ -206,6 +208,8 @@ class BenchmarkRunner:
                     save_generated_code=cfg.save_generated_code,
                     generated_code_dir=cfg.generated_code_dir,
                     hardware_spec=cfg.hardware,
+                    filter_problems=filter_problems,
+                    append_results=append_results,
                 )
                 results["openmp"] = omp_results
             except Exception as e:
@@ -236,6 +240,8 @@ class BenchmarkRunner:
                     save_generated_code=cfg.save_generated_code,
                     generated_code_dir=cfg.generated_code_dir,
                     hardware_spec=cfg.hardware,
+                    filter_problems=filter_problems,
+                    append_results=append_results,
                 )
                 results["cuda"] = cuda_results
             except Exception as e:

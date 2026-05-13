@@ -160,6 +160,8 @@ def run_suite(
     compile_flags: Optional[List[str]] = None,
     save_generated_code: bool = True,
     generated_code_dir: str = "impl/evaluation/results/generated",
+    filter_problems: Optional[List[str]] = None,
+    append_results: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     Run the full OpenMP benchmark suite programmatically.
@@ -192,4 +194,6 @@ def run_suite(
         compile_flags=compile_flags,
         save_generated_code=save_generated_code,
         generated_code_dir=generated_code_dir,
+        filter_problems=filter_problems,
+        append_results=append_results,
     )

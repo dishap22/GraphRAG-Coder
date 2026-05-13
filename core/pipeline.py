@@ -36,7 +36,9 @@ class Pipeline:
         return code
 
     def run_eval(self, config_path: str = "benchmark.config.yaml",
-                 use_rag: bool = True) -> Dict[str, List[Dict[str, Any]]]:
+                 use_rag: bool = True,
+                 filter_problems: Optional[List[str]] = None,
+                 append_results: bool = False) -> Dict[str, List[Dict[str, Any]]]:
         """
         Run the HPC benchmark suite(s) defined in the config file.
 
@@ -55,4 +57,6 @@ class Pipeline:
             retriever=self.retriever if use_rag else None,
             retrieval_model=self.retrieval_model if use_rag else None,
             use_rag=use_rag,
+            filter_problems=filter_problems,
+            append_results=append_results,
         )

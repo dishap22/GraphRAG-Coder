@@ -1,6 +1,7 @@
 import argparse
 import sys
 import json
+from typing import Optional, List
 
 from dotenv import load_dotenv
 from core.pipeline import Pipeline
@@ -89,7 +90,9 @@ def run_interactive(prompt: str, model_name: str = "hpc-coder"):
 
 
 def run_eval(config_path: str = "benchmark.config.yaml",
-             use_rag: bool = True, model_name: str = "hpc-coder"):
+             use_rag: bool = True, model_name: str = "hpc-coder",
+             filter_problems: Optional[List[str]] = None,
+             append_results: bool = False):
     """
     Run pipeline in evaluation mode.
 
@@ -130,7 +133,12 @@ def run_eval(config_path: str = "benchmark.config.yaml",
 
     # Create pipeline and run eval
     pipeline = Pipeline(model=model, retriever=retriever)
-    results = pipeline.run_eval(config_path=config_path, use_rag=effective_use_rag)
+    results = pipeline.run_eval(
+        config_path=config_path, 
+        use_rag=effective_use_rag,
+        filter_problems=filter_problems,
+        append_results=append_results
+    )
 
     # Print final summary to stdout
     print("\n" + "=" * 60)
@@ -173,12 +181,16 @@ def main():
     eval_parser.add_argument("--config", type=str, default="benchmark.config.yaml",
                              help="Path to benchmark config YAML")
     eval_parser.add_argument("--model", type=str, default="hpc-coder", help="Model type to use")
+    eval_parser.add_argument("--filter", type=str, nargs="+", help="Only run specific problems")
+    eval_parser.add_argument("--append", action="store_true", help="Append results to existing CSV")
 
     # Baseline evaluation mode parser
     baseline_parser = subparsers.add_parser("eval-baseline", help="Run automated benchmarks without RAG")
     baseline_parser.add_argument("--config", type=str, default="benchmark.config.yaml",
                                  help="Path to benchmark config YAML")
     baseline_parser.add_argument("--model", type=str, default="hpc-coder", help="Model type to use")
+    baseline_parser.add_argument("--filter", type=str, nargs="+", help="Only run specific problems")
+    baseline_parser.add_argument("--append", action="store_true", help="Append results to existing CSV")
 
     # Retrieval test mode parser
     retrieve_parser = subparsers.add_parser("retrieve", help="Test KG retrieval for a prompt")
@@ -189,9 +201,11 @@ def main():
     if args.mode == "interactive":
         run_interactive(args.prompt, model_name=args.model)
     elif args.mode == "eval":
-        run_eval(config_path=args.config, use_rag=True, model_name=args.model)
+        run_eval(config_path=args.config, use_rag=True, model_name=args.model,
+                 filter_problems=args.filter, append_results=args.append)
     elif args.mode == "eval-baseline":
-        run_eval(config_path=args.config, use_rag=False, model_name=args.model)
+        run_eval(config_path=args.config, use_rag=False, model_name=args.model,
+                 filter_problems=args.filter, append_results=args.append)
     elif args.mode == "retrieve":
         run_retrieve(args.prompt)
     else:

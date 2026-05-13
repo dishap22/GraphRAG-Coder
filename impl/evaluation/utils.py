@@ -414,7 +414,8 @@ def estimate_hardware_utilization(
 
 
 def aggregate_results(results: List[Dict[str, Any]],
-                      output_csv: str) -> None:
+                      output_csv: str,
+                      append: bool = False) -> None:
     """
     Write benchmark results to a summary CSV file.
 
@@ -438,9 +439,13 @@ def aggregate_results(results: List[Dict[str, Any]],
 
     os.makedirs(os.path.dirname(output_csv) if os.path.dirname(output_csv) else ".", exist_ok=True)
 
-    with open(output_csv, "w", newline="", encoding="utf-8") as f:
+    mode = "a" if append and os.path.exists(output_csv) else "w"
+    write_header = not (append and os.path.exists(output_csv))
+
+    with open(output_csv, mode, newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
+        if write_header:
+            writer.writeheader()
         for row in results:
             writer.writerow({k: row.get(k, "") for k in fieldnames})
 
@@ -926,6 +931,8 @@ def run_generic_suite(
     compile_flags: Optional[List[str]] = None,
     save_generated_code: bool = True,
     generated_code_dir: str = "impl/evaluation/results/generated",
+    filter_problems: Optional[List[str]] = None,
+    append_results: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     Generic suite runner for any paradigm.
@@ -940,7 +947,12 @@ def run_generic_suite(
     # Discover problems
     logger.info(f"Discovering {paradigm.upper()} problems in {evals_dir}/{paradigm}/...")
     problems = discover_problems(evals_dir, paradigm)
-    logger.info(f"Found {len(problems)} problems: {[p.name for p in problems]}")
+    
+    if filter_problems:
+        problems = [p for p in problems if p.name in filter_problems]
+        logger.info(f"Filtering problems. Remaining: {[p.name for p in problems]}")
+    else:
+        logger.info(f"Found {len(problems)} problems: {[p.name for p in problems]}")
 
     if not problems:
         logger.error(f"No {paradigm.upper()} problems found.")
@@ -1028,8 +1040,8 @@ def run_generic_suite(
         )
 
     # Aggregate and save results
-    logger.info(f"\nWriting results to {output_csv}...")
-    aggregate_results(results, output_csv)
+    logger.info(f"\nWriting results to {output_csv} (append={append_results})...")
+    aggregate_results(results, output_csv, append=append_results)
 
     # Summary
     logger.info("\n" + "=" * 60)
