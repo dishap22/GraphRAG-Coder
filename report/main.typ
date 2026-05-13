@@ -200,82 +200,75 @@ The ontology defines the following node types, each representing a distinct conc
 
 Relationships between nodes (such as `HAS_VARIANT`, `USES_STRUCTURE`, `APPLIES_TO`, `DEFINES`) make the graph traversable in ways that allow a retrieval system to follow conceptual chains: from an algorithm to its variants, from a variant to its required synchronization primitives, from a primitive to the memory model it assumes.
 
-== Constructing the BFS Subgraph
+== Knowledge Graph Construction
 
-Breadth-First Search was selected as the primary focus for initial knowledge graph construction, directly motivated by the failure modes observed in the baseline evaluation. The BFS subgraph was constructed to cover three dimensions identified as critical gaps: graph algorithm traversal patterns, synchronization correctness, and memory model semantics.
+The knowledge graph was constructed to cover the full set of algorithms represented in the benchmark evaluation suite, directly motivated by the failure modes observed in the baseline evaluation. The graph spans six algorithm domains — BFS traversal, Connected Components, Bellman-Ford shortest path, PageRank, Betweenness Centrality, and Graph Radii Estimation — each modelled at three levels of depth: algorithmic variants with annotated code, synchronization and optimization strategies, and memory model semantics.
 
-=== Graph Algorithm Traversal Patterns
+=== Algorithm Coverage
 
-Seven distinct BFS variants were modelled as `AlgorithmVariant` nodes, each carrying a `code_snippet` property containing a self-contained, annotated implementation:
+Six `Algorithm` nodes form the top-level conceptual anchors of the graph, one per benchmark problem domain:
 
-- *Serial BFS* — the canonical FIFO queue implementation from Cormen et al.#cite(<Cormen_2022>), providing the correctness baseline
-- *Top-Down BFS* — frontier-push traversal efficient for small frontiers, using CSR adjacency
-- *Bottom-Up BFS* — unvisited-vertex-pull traversal that avoids redundant edge checks when frontiers are large
-- *Direction-Optimizing BFS* — the Beamer et al. hybrid #cite(<6468458>) that dynamically switches between top-down and bottom-up based on the ratio of frontier edges to total graph edges
+- *Breadth-First Search* — graph traversal exploring all vertices at current depth before advancing; O(V+E)
+- *Connected Components* — identifies all connected components in an undirected graph; O(V+E)
+- *Bellman-Ford* — single-source shortest paths supporting negative edge weights; O(V·E)
+- *PageRank* — iterative rank propagation computing vertex importance scores; O(iterations·(V+E))
+- *Betweenness Centrality* — centrality score based on shortest paths passing through each vertex; O(V·(V+E))
+- *Graph Radii Estimation* — multi-source BFS propagation to estimate graph radius; O(V+E)
+
+=== BFS Variants and Code Snippets
+
+Eight distinct `AlgorithmVariant` nodes are connected to the BFS algorithm node, each carrying a `code_snippet` property with a self-contained, annotated implementation:
+
+- *Serial BFS* — canonical FIFO queue implementation from Cormen et al. #cite(<Cormen_2022>), providing the correctness baseline
+- *Top-Down BFS* — frontier-push traversal efficient for small frontiers using CSR adjacency
+- *Bottom-Up BFS* — unvisited-vertex-pull traversal that avoids redundant edge checks for large frontiers
+- *Direction-Optimizing BFS* — the Beamer et al. hybrid #cite(<6468458>) switching between top-down and bottom-up based on frontier edge ratio versus total edges
 - *Parallel BFS with OpenMP* — shared-memory parallelisation using `#pragma omp parallel for` with CAS-based parent assignment
-- *Parallel BFS with CUDA* — GPU-accelerated BFS using `atomicCAS` for concurrent frontier management across thousands of threads
-- *Delta-Stepping BFS* — bucket-based generalisation supporting weighted graphs
+- *Parallel BFS with CUDA* — GPU-accelerated BFS using `atomicCAS` for concurrent frontier management #cite(<Harish_2007>)
+- *Delta-Stepping BFS* (×2) — bucket-based generalisation supporting weighted graphs and SSSP
 
-Each variant node carries explicit `applicability_conditions` and `complexity` properties, allowing a retrieval system to select the appropriate variant based on graph characteristics and hardware context, rather than always returning the same implementation.
+Each variant carries explicit `applicability_conditions` and `complexity` properties, enabling the retrieval system to select context based on graph characteristics and hardware target rather than returning a single fixed implementation.
 
-The direction-optimising variant is additionally connected to both the top-down and bottom-up variants via `HAS_VARIANT` relationships, reflecting the compositional nature of the hybrid approach and enabling graph traversal to recover the full context of the switching strategy.
+=== Synchronization and Optimization Nodes
 
-=== Synchronization Correctness
+31 `Optimization` nodes encode the synchronization and traversal strategy knowledge that the baseline model was observed to lack. These cover: Compare-And-Swap (CAS) for lock-free concurrent parent assignment; level-barrier synchronization for correctness of level-synchronous BFS; mutex locks for high-contention updates; OpenMP implicit barriers; CUDA `__syncthreads()` for intra-block coordination; warp-level primitives (`__ballot_sync`, `__any_sync`); direction-switching logic (sparse top-down vs. dense bottom-up based on the $|E|/20$ threshold); CUDA memory transfer strategies (cudaMemcpy, pinned memory, Unified Memory); and coalesced global memory access patterns for CUDA BFS kernels.
 
-Four `Optimization` nodes were constructed to represent the synchronization mechanisms that the baseline model conflated or omitted entirely:
+Each node carries `trigger_condition`, `overhead`, and `benefit` properties, encoding the decision logic a programmer applies when choosing between strategies.
 
-- *Compare-And-Swap (CAS)* — atomic lock-free parent assignment, appropriate when contention is low and the update is a simple conditional write
-- *Barrier Synchronization* — level-barrier ensuring all threads complete the current frontier before advancing, required for level-synchronous BFS correctness
-- *Mutex Locks* — appropriate when update logic is too complex for atomics but risks deadlock and serialization
-- *Warp-Level Primitives* — CUDA-specific `__ballot_sync` and `__any_sync` for intra-warp coordination with minimal overhead
+=== Memory Model and Data Structures
 
-Each optimization node carries `trigger_condition`, `overhead`, and `benefit` properties. These properties encode the decision logic that a programmer must apply when choosing between synchronization strategies — exactly the reasoning the baseline model was observed to lack. `APPLIES_TO` relationships connect each synchronization mechanism to the specific BFS variants where it is appropriate, and `IMPLEMENTED_IN` relationships link mechanisms to the frameworks that provide them.
+27 `DataStructure` nodes represent the memory hierarchy relevant to parallel graph execution, including: CSR (Compressed Sparse Row) with explicit `row_ptr`/`col_idx` layout description; Adjacency List for serial implementations; Frontier Queue (FIFO serial or parallel array); Visited/Parent Array with the `-1` sentinel convention; GPU Global Memory, GPU Shared Memory, GPU Registers, GPU Constant Memory, and CPU Host Memory — each with memory layout, capacity, and access pattern descriptions. The Ligra `VertexSubset` abstraction and its sparse/dense hybrid representation are also modelled.
 
-=== Memory Model Semantics
+=== Framework, Implementation, and Empirical Nodes
 
-Six `DataStructure` nodes were constructed to represent the memory hierarchy relevant to BFS execution:
-
-- *CSR (Compressed Sparse Row)* — the standard graph representation encoding `row_ptr` and `col_idx` arrays, with an explicit description of how neighbour iteration works and why memory coalescing depends on this layout
-- *Adjacency List* — the simpler representation appropriate for serial implementations
-- *Frontier Queue* — the active vertex set, modelled as a FIFO queue in serial BFS and a parallel array in shared-memory variants
-- *Visited/Parent Array* — the BFS state array, with explicit documentation of the `-1` sentinel convention used by CAS-based parallel updates
-- *GPU Global Memory* — off-chip DRAM storing the CSR graph arrays, accessible by all CUDA threads but subject to coalescing constraints
-- *GPU Shared Memory* — on-chip per-block scratchpad used for local frontier buffering and neighbour caching
-
-`USES_STRUCTURE` relationships connect each BFS variant to the specific data structures it requires, allowing the retrieval system to surface memory layout context alongside algorithmic context. For example, retrieving the CUDA BFS variant automatically traverses to GPU Global Memory and GPU Shared Memory, surfacing host-device transfer and coalescing considerations that the baseline model omitted.
+Six `Abstraction` nodes capture the Ligra framework interface: `EDGEMAP`, `EDGEMAPSPARSE`, `EDGEMAPDENSE`, `VERTEXMAP`, `VertexSubset`, and `SIZE`. Five `Implementation` nodes link algorithm variants to their Ligra source files (`apps/BFS.C`, `BC.C`, `PageRank.C`, `Components.C`, `BellmanFord.C`). Three `Dataset` nodes record benchmark graphs (RMAT 128M×2B, Twitter 41M×1.4B, Yahoo web 1.4B×6.6B), one `Hardware` node describes the 40-core Intel Nehalem evaluation platform, and four `Experiment` nodes record compiler flag configurations. Three `Paper` nodes provide provenance for CLRS, Beamer et al., and Harish & Narayanan.
 
 == Graph Schema and Storage
 
 The knowledge graph was stored in Neo4j, a native graph database, using Cypher for both schema definition and querying. The choice of a native graph database rather than a relational or document store was motivated by the need to perform efficient multi-hop traversal: a query for BFS synchronization context, for instance, traverses `Algorithm → AlgorithmVariant → Optimization → DataStructure` in a single path query, which would require multiple joins in a relational model.
 
-The full BFS subgraph as constructed contains the node and relationship counts summarised below.
+The full knowledge graph as constructed contains the node counts summarised below.
 
 #figure(
   table(
     columns: (2fr, 1fr),
     align: (left, center),
     [*Node Type*], [*Count*],
-    [AlgorithmVariant], [7],
-    [AlgorithmFunction], [4],
-    [Optimization], [4],
-    [DataStructure], [6],
-    [Algorithm], [1],
+    [Optimization], [31],
+    [DataStructure], [27],
+    [AlgorithmFunction], [24],
+    [AlgorithmVariant], [8],
+    [Algorithm], [6],
+    [Abstraction], [6],
+    [Implementation], [5],
+    [Experiment], [4],
+    [Dataset], [3],
+    [Paper], [3],
+    [Framework], [1],
+    [Hardware], [1],
+    [*Total*], [*119*],
   ),
-  caption: [Node composition of the BFS subgraph in the knowledge graph.]
-)
-
-#figure(
-  table(
-    columns: (2fr, 1fr),
-    align: (left, center),
-    [*Relationship Type*], [*Count*],
-    [`HAS_VARIANT`], [9],
-    [`DEFINES`], [4],
-    [`USES_STRUCTURE`], [13],
-    [`APPLIES_TO`], [8],
-    [`IMPLEMENTED_IN`], [3],
-  ),
-  caption: [Relationship composition of the BFS subgraph.]
+  caption: [Node composition of the knowledge graph.]
 )
 
 == Example Retrieval Paths
