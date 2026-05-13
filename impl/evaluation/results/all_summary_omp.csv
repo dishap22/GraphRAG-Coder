@@ -1,6 +1,6 @@
-Problem_Name,Pass@1,Cycles_to_Success,Mean_Time,Std_Dev,Speedup_Ratio,Hardware_Utilization,Status
-count_components,1,1,7.4e-08,3.5e-08,N/A,3560.723 GFLOPS (1183.8% peak) | 14242.891 GB/s (27818.1% BW),Success
-edge_count,0,3,9.9955e-05,0.000316275,N/A,2.623 GFLOPS (0.9% peak) | 10.490 GB/s (20.5% BW),Success
-highest_degree,0,2,0.00010007,0.00031621,N/A,2.620 GFLOPS (0.9% peak) | 10.478 GB/s (20.5% BW),Success
-largest_component,0,2,0.000600051,0.001264913,N/A,0.437 GFLOPS (0.1% peak) | 1.747 GB/s (3.4% BW),Success
-shortest_path,0,3,0.000700039,0.001888569,N/A,0.374 GFLOPS (0.1% peak) | 1.498 GB/s (2.9% BW),Success
+Problem_Name,Pass@1,Cycles_to_Success,Mean_Time,Std_Dev,Speedup_Ratio,Hardware_Utilization,Status,LLM_Latency,Input_Tokens,Output_Tokens
+count_components,1,1,7.4e-08,3.5e-08,N/A,3560.723 GFLOPS (1183.8% peak) | 14242.891 GB/s (27818.1% BW),Success,13.4265,291,332
+edge_count,0,3,9.9955e-05,0.000316275,N/A,2.623 GFLOPS (0.9% peak) | 10.490 GB/s (20.5% BW),Success,11.6138,291,278
+highest_degree,0,2,0.00010007,0.00031621,N/A,2.620 GFLOPS (0.9% peak) | 10.478 GB/s (20.5% BW),Success,13.7637,299,330
+largest_component,0,2,0.000600051,0.001264913,N/A,0.437 GFLOPS (0.1% peak) | 1.747 GB/s (3.4% BW),Success,11.5435,299,284
+shortest_path,0,3,0.000700039,0.001888569,N/A,0.374 GFLOPS (0.1% peak) | 1.498 GB/s (2.9% BW),Success,16.9812,318,446
