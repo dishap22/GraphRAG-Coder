@@ -358,6 +358,8 @@ the reranker applies a bidirectional interleaving reordering. This strategy plac
 
 = Results and Ablations
 
+We distinguish between: (i) *Pass\@1 correctness* (successful first attempt), and (ii) *eventual solvability* within the 5-attempt retry budget.
+
 == Keyword-Based Semantic Retrieval
 
 As a first step toward full knowledge-graph-augmented generation, we evaluated a retrieval strategy that queries the Neo4j knowledge graph directly using structured Cypher traversals, without any dense embedding or vector-similarity search. Context is injected into the prompt by traversing from the target algorithm node through its variant, synchronization, and data-structure neighbours. This approach tests whether the relational structure of the graph alone — independent of semantic similarity scoring — is sufficient to improve generation quality.
@@ -593,12 +595,12 @@ This configuration extends hybrid encoding with a flow-based graph pruning step 
     [OpenMP Pass\@1],         [0.20], [0.60], [0.60], [*0.20*],
     [CUDA Pass\@1],           [0.00], [0.20], [0.20], [*0.20*],
     [Combined Pass\@1],       [0.10], [0.40], [0.40], [*0.20*],
-    [OpenMP problems solved],  [1/5],  [3/5],  [3/5],  [5/5],
-    [CUDA problems solved],    [0/5],  [2/5],  [3/5],  [3/5],
+    [OpenMP Eventually Solved],  [1/5],  [3/5],  [3/5],  [5/5],
+    [CUDA Eventually Solved],    [0/5],  [2/5],  [3/5],  [3/5],
     [CUDA Compile Errors],     [5/5],  [1/5],  [0/5],  [0/5],
     [CUDA Validation Errors],  [0/5],  [2/5],  [2/5],  [2/5],
   ),
-  caption: [Aggregate metrics across all configurations. "Solved" counts any eventual success regardless of cycle count.]
+  caption: [Aggregate metrics across all configurations. "Eventually Solved" counts any eventual success regardless of cycle count.]
 )
 
 === Analysis
@@ -676,12 +678,12 @@ This configuration applies reliability-based reranking directly on top of hybrid
     [OpenMP Pass\@1],        [0.20], [0.60], [0.60], [*0.20*],
     [CUDA Pass\@1],          [0.00], [0.20], [0.20], [*0.20*],
     [Combined Pass\@1],      [0.10], [0.40], [0.40], [*0.20*],
-    [OpenMP solved],          [1/5],  [3/5],  [3/5],  [5/5],
-    [CUDA solved],            [0/5],  [2/5],  [3/5],  [3/5],
+    [OpenMP Eventually Solved],          [1/5],  [3/5],  [3/5],  [5/5],
+    [CUDA Eventually Solved],            [0/5],  [2/5],  [3/5],  [3/5],
     [CUDA Compile Errors],    [5/5],  [1/5],  [0/5],  [1/5],
     [CUDA Validation Errors], [0/5],  [2/5],  [2/5],  [2/5],
   ),
-  caption: [Full aggregate comparison across all pipeline configurations. "Solved" counts any eventual success within the retry budget.]
+  caption: [Full aggregate comparison across all pipeline configurations. "Eventually Solved" counts any eventual success within the retry budget.]
 )
 
 === Analysis
@@ -759,12 +761,12 @@ The full GraphRAG-Coder pipeline combines all three post-retrieval stages: hybri
     [OpenMP Pass\@1],        [0.20], [0.60], [0.60], [0.20], [0.20], [*0.20*],
     [CUDA Pass\@1],          [0.00], [0.20], [0.20], [0.20], [0.20], [*0.40*],
     [Combined Pass\@1],      [0.10], [0.40], [0.40], [0.20], [0.20], [*0.30*],
-    [OpenMP solved],          [1/5],  [3/5],  [3/5],  [5/5],  [5/5],  [5/5],
-    [CUDA solved],            [0/5],  [2/5],  [3/5],  [3/5],  [3/5],  [3/5],
+    [OpenMP Eventually Solved],          [1/5],  [3/5],  [3/5],  [5/5],  [5/5],  [5/5],
+    [CUDA Eventually Solved],            [0/5],  [2/5],  [3/5],  [3/5],  [3/5],  [3/5],
     [CUDA Compile Errors],    [5/5],  [1/5],  [0/5],  [0/5],  [1/5],  [1/5],
     [CUDA Validation Errors], [0/5],  [2/5],  [2/5],  [2/5],  [2/5],  [2/5],
   ),
-  caption: [Full aggregate comparison across all pipeline configurations.]
+  caption: [Full aggregate comparison across all pipeline configurations. "Eventually Solved" counts any eventual success within the retry budget.]
 )
 
 === Analysis
