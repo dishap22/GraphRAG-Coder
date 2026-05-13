@@ -781,6 +781,37 @@ The full GraphRAG-Coder pipeline combines all three post-retrieval stages: hybri
 
 *What did not improve.* OpenMP Pass\@1 remains at 0.20, with `count_components` the only first-attempt success — a regression from the 0.60 achieved by keyword-based and hybrid retrieval alone. `shortest_path` in CUDA continues to compile-error, consistent with the reranking-only run and suggesting this regression is attributable specifically to the reranker displacing Bellman-Ford context, not the pruner. `count_components` and `highest_degree` in CUDA remain persistent validation errors across every configuration in the ablation.
 
+= Model Comparison and Resource Analysis
+
+To contextualize the performance of GraphRAG-Coder, we perform a head-to-head comparison against the Gemini 3 Flash frontier model. This comparison evaluates not only generation accuracy (Pass\@1) but also the operational trade-offs including latency, token consumption, model scale, and cost.
+
+#figure(
+  table(
+    columns: (2fr, 1.5fr, 1.5fr),
+    align: (left, center, center),
+    [*Metric*], [*GraphRAG-Coder*], [*Gemini 3 Flash*],
+    [Framework Target], [HPC-Coder-1.3B], [Frontier (Flash)],
+    [OpenMP Pass\@1], [20%], [100%],
+    [OpenMP Eventual Success], [100%], [100%],
+    [CUDA Pass\@1], [40%], [80%],
+    [CUDA Eventual Success], [40%], [100%],
+    [Avg. Latency (OpenMP)], [13.46s], [227.62s],
+    [Avg. Latency (CUDA)], [19.36s], [206.25s],
+    [Avg. Input Tokens], [315], [255],
+    [Avg. Output Tokens], [408], [378],
+    [Parameters], [1.3B], [Undisclosed (public estimates say order of trillions)],
+    [Operational Cost], [Free (Local)], [\$0.50 / \$3.00 (per 1M)],
+    [Deployment Mode], [On-prem/Edge], [API-only],
+  ),
+  caption: [Comparative analysis of GraphRAG-Coder (local SLM) vs. Gemini 3 Flash (frontier API). Performance data for GraphRAG-Coder is based on the full pipeline configuration.],
+)
+
+The results highlight the primary value proposition of the GraphRAG-Coder framework. While Gemini 3 Flash achieves higher first-attempt accuracy (Pass\@1), GraphRAG-Coder achieves **parity in eventual solvability** for OpenMP workloads (100%) within the retry budget. Furthermore, it delivers this performance with significantly lower latency — averaging under 20 seconds per kernel generation compared to over 200 seconds for the frontier model. This ~10x latency advantage, combined with zero per-token operational costs and the ability to run entirely on-premise, makes the GraphRAG-SLM approach highly suitable for high-frequency optimization loops and sensitive HPC environments where external API dependencies are prohibited.
+
+The slightly higher input token count for GraphRAG-Coder (315 vs 255) is attributable to the injection of structured knowledge graph context; however, this overhead is negligible compared to the inference speedup gained by using a 1.3B parameter model.
+
+Google has not officially disclosed the parameter count of Gemini 3. However, public estimates and community speculation suggest that the model may operate at a substantially larger scale (reportedly on the order of trillions of parameters). While these figures are unverified, they provide qualitative context for comparing the computational scale of frontier proprietary models against the 1.3B-parameter HPC-Coder model used in this work.
+
 = Conclusion
 This work has demonstrated the effectiveness of augmenting Small Language Models (SLMs) with a domain-specific knowledge graph for high-performance computing code generation tasks. Starting from a 1.3B parameter HPC-specialized model that achieved a combined Pass\@1 of 0.10 on parallel graph kernel generation — with CUDA kernels failing to compile entirely — we showed that structured external knowledge can substantially close the parametric gap without increasing model size or inference cost.
 
@@ -795,7 +826,7 @@ More broadly, this work suggests that the architectural choice of where to injec
 While our results are promising, several limitations remain that provide avenues for future research:
 
 - *Model Diversity and Scaling*: This study focused primarily on a 1.3B parameter HPC-specialized model. Future work should evaluate the impact of the GraphRAG pipeline across a broader spectrum of model sizes and architectures to determine the scaling laws of structural retrieval augmentation.
-- *Quantitative Resource Analysis*: A comprehensive comparison of latency, throughput, and token costs against massive multi-agent LLM systems is necessary to fully quantify the efficiency gains of the GraphRAG-SLM approach.
+- *Quantitative Resource Analysis*: The comparison of latency, throughput, and token costs must be extended to multi-agent LLM systems to fully quantify the efficiency gains of the GraphRAG-SLM approach.
 - *Knowledge Graph Expansion*: The current knowledge graph is primarily focused on BFS and its variants. Expanding the ontology to include more diverse HPC algorithms, complex data structures, and specific hardware optimizations (e.g., FPGA or specialized accelerators) is critical for broader applicability.
 - *Retrieval Hyperparameter Optimization*: We employed heuristic weights and thresholds for the hybrid strategy and pruner. An exhaustive parameter sweep or an automated tuning mechanism could further optimize retrieval precision and context density.
 - *Agentic Feedback Loops*: Integrating the retrieval pipeline with a full agentic loop—including reflection agents, performance counter feedback, and diagnostic error traces—could further enhance the model's self-correction capabilities, building upon the multi-agent frameworks from last semester's work.
