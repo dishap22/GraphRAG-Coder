@@ -198,7 +198,7 @@ Breadth-First Search was selected as the primary focus for initial knowledge gra
 
 Seven distinct BFS variants were modelled as `AlgorithmVariant` nodes, each carrying a `code_snippet` property containing a self-contained, annotated implementation:
 
-- *Serial BFS* — the canonical FIFO queue implementation from Cormen et al., providing the correctness baseline
+- *Serial BFS* — the canonical FIFO queue implementation from Cormen et al.#cite(<Cormen_2022>), providing the correctness baseline
 - *Top-Down BFS* — frontier-push traversal efficient for small frontiers, using CSR adjacency
 - *Bottom-Up BFS* — unvisited-vertex-pull traversal that avoids redundant edge checks when frontiers are large
 - *Direction-Optimizing BFS* — the Beamer et al. hybrid #cite(<6468458>) that dynamically switches between top-down and bottom-up based on the ratio of frontier edges to total graph edges
