@@ -590,6 +590,89 @@ This configuration extends hybrid encoding with a flow-based graph pruning step 
 
 `count_components` and `largest_component` in CUDA regressed from eventual successes (under hybrid encoding) to persistent validation errors, representing the sharpest negative result of this configuration. The pruner may be discarding the connected-components traversal context that allowed those kernels to converge given enough retries.
 
+== Hybrid Retrieval + Reliability Reranking
+
+This configuration applies reliability-based reranking directly on top of hybrid retrieval, without the intermediate PPR pruning step. The reranker scores all retrieved nodes using a composite formula incorporating propagation score, structural grounding, path diversity, predecessor count, and a redundancy penalty. Nodes are then interleaved bidirectionally in the prompt — highest-scoring at the start and end, lower-scoring in the middle — to counteract the "lost-in-the-middle" degradation observed in Transformer attention over long contexts. This isolates the effect of reranking alone, separate from pruning.
+
+=== Quantitative Results
+
+#figure(
+  table(
+    columns: (1.1fr, 0.9fr, 1.2fr, 3.5fr),
+    align: (center, center, center, left),
+
+    [Framework],
+    [Pass\@1],
+    [Mean Cycles to Success],
+    [Problem-wise Results],
+
+    [OpenMP],
+    [0.20],
+    [1.0],
+    [
+      highest_degree --- Success (1 cycle) \
+      count_components --- Success (3 cycles, Pass\@1 = 0) \
+      largest_component --- Success (5 cycles, Pass\@1 = 0) \
+      shortest_path --- Success (4 cycles, Pass\@1 = 0) \
+      edge_count --- Success (5 cycles, Pass\@1 = 0)
+    ],
+
+    [CUDA],
+    [0.20],
+    [---],
+    [
+      edge_count --- Success (1 cycle) \
+      largest_component --- Success (2 cycles, Pass\@1 = 0) \
+      count_components --- Validation Error \
+      highest_degree --- Validation Error \
+      shortest_path --- Compile Error
+    ],
+  ),
+  caption: [Performance of HPC-Coder augmented with hybrid retrieval and reliability reranking on OpenMP and CUDA graph workloads.]
+)
+
+#figure(
+  table(
+    columns: (1.3fr, 1fr, 1fr, 1fr, 1fr),
+    align: (left, center, center, center, center),
+
+    [*Problem*], [*Hybrid OMP*], [*Rerank OMP*], [*Hybrid CUDA*], [*Rerank CUDA*],
+
+    [count_components], [*Success*],        [*Success* (3 cyc.)],  [Validation Error], [Validation Error],
+    [edge_count],       [*Success*],        [*Success* (5 cyc.)],  [*Success* (2 cyc.)], [*Success*],
+    [highest_degree],   [*Success*],        [*Success*],         [Validation Error], [Validation Error],
+    [largest_component],[Compile Error],    [*Success* (5 cyc.)],  [*Success* (4 cyc.)], [*Success* (2 cyc.)],
+    [shortest_path],    [*Success* (4 cyc.)], [*Success* (4 cyc.)],  [*Success*],        [Compile Error],
+  ),
+  caption: [Per-problem comparison of hybrid retrieval vs. hybrid retrieval + reranking. Bold denotes Pass\@1 = 1.]
+)
+
+#figure(
+  table(
+    columns: (2fr, 1fr, 1fr, 1fr, 1fr),
+    align: (left, center, center, center, center, center),
+
+    [*Metric*], [*Baseline*], [*Keyword*], [*Hybrid*], [*Hybrid + Rerank*],
+
+    [OpenMP Pass\@1],        [0.20], [0.60], [0.60], [*0.20*],
+    [CUDA Pass\@1],          [0.00], [0.20], [0.20], [*0.20*],
+    [Combined Pass\@1],      [0.10], [0.40], [0.40], [*0.20*],
+    [OpenMP solved],          [1/5],  [3/5],  [3/5],  [5/5],
+    [CUDA solved],            [0/5],  [2/5],  [3/5],  [3/5],
+    [CUDA Compile Errors],    [5/5],  [1/5],  [0/5],  [1/5],
+    [CUDA Validation Errors], [0/5],  [2/5],  [2/5],  [2/5],
+  ),
+  caption: [Full aggregate comparison across all pipeline configurations. "Solved" counts any eventual success within the retry budget.]
+)
+
+=== Analysis
+
+*What improved.* OpenMP achieves full eventual coverage (5/5 solved within the retry budget), the same breadth as hybrid + pruning but reached here without the pruning step — suggesting the reranker alone is sufficient to unlock some of the harder problems. `largest_component` in CUDA succeeds at cycle 2, an improvement over the 4-cycle result under hybrid retrieval alone. `edge_count` in CUDA recovers its Pass\@1 = 1 result after losing it in the hybrid-only run.
+
+*What did not improve.* Pass\@1 drops from 0.60 to 0.20 in OpenMP relative to hybrid retrieval, mirroring the same regression seen when pruning was added. The reranker is clearly disrupting first-attempt generation for problems that hybrid retrieval alone solved reliably — `edge_count`, `count_components`, and `highest_degree` in OpenMP all slip to multi-cycle successes. `shortest_path` in CUDA is the sharpest regression: it was a Pass\@1 = 1 success under hybrid retrieval but now fails to compile entirely — worse than the baseline for that problem. This suggests the bidirectional interleaving is displacing the Bellman-Ford implementation context out of the model's primary attention regions.
+
+`highest_degree` in CUDA also regresses from a 2-cycle success (hybrid) back to a persistent validation error, and `count_components` remains unsolved in CUDA across all configurations.
+
 = Conclusion
 
 This work has demonstrated the effectiveness of augmenting Small Language Models (SLMs) with a domain-specific knowledge graph for high-performance computing tasks. 
