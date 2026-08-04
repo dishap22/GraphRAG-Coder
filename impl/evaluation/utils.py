@@ -713,7 +713,9 @@ def benchmark_problem(
 ) -> Dict[str, Any]:
     """
     Generic benchmark pipeline for one problem:
-    compile -> run -> validate -> collect metrics.
+    1. compile to check syntax correctness
+    2. evaluate on the sample test case for functional correctness
+    3. benchmark on the sample case
     """
     result = {
         "Problem_Name": problem.name,
@@ -729,9 +731,17 @@ def benchmark_problem(
         "Status": "Unknown",
     }
 
-    # Generate harness
+    # Retrieve sample test case
+    example_data, example_N = parse_matrix_from_string(problem.example_input)
+    if not example_data or not problem.example_output:
+        logger.warning(f"  No sample case available for problem '{problem.name}'.")
+        result["Status"] = "No Sample Case"
+        return result
+
+    # 1. Compile to check syntax correctness (using the sample case harness)
+    logger.info(f"  Generating and compiling harness for sample case (N={example_N}) to check syntax...")
     harness_code = generate_harness_fn(
-        problem, implementation, N=matrix_size, num_iterations=num_iterations
+        problem, implementation, N=example_N, num_iterations=num_iterations, matrix_data=example_data
     )
     source_path = os.path.join(work_dir, f"harness_{problem.name}{ext}")
     binary_path = os.path.join(work_dir, f"harness_{problem.name}")
@@ -739,20 +749,17 @@ def benchmark_problem(
     with open(source_path, "w", encoding="utf-8") as f:
         f.write(harness_code)
 
-    # Compile
-    logger.info(f"  Compiling {source_path}...")
-    comp = compile_source(source_path, binary_path, compiler, compile_flags,
-                          timeout=timeout)
+    comp = compile_source(source_path, binary_path, compiler, compile_flags, timeout=timeout)
     if not comp.success:
         error_msg = (comp.stderr or "").strip() or (comp.stdout or "").strip()
         logger.error(f"  Compile failed: \n{error_msg}")
         result["Status"] = "Compile Error"
         return result
 
-    logger.info(f"  Compilation successful.")
+    logger.info(f"  Compilation successful (syntax check passed).")
 
-    # Execute
-    logger.info(f"  Running benchmark ({num_iterations} iterations)...")
+    # 2. Evaluate on the sample test case for functional correctness
+    logger.info(f"  Running harness to evaluate functional correctness...")
     run = run_binary(binary_path, timeout=timeout)
     if run.timed_out:
         logger.warning(f"  Execution timed out after {timeout}s")
@@ -763,54 +770,26 @@ def benchmark_problem(
         result["Status"] = "Runtime Error"
         return result
 
-    # Parse timing data and result
+    # Parse output results and timing
     times, actual_result = parse_harness_output(run.stdout)
-    logger.info(f"  Got {len(times)} timing samples, result={actual_result}")
-
-    # Validation with example data
-    val_passed = False
-    example_data, example_N = parse_matrix_from_string(problem.example_input)
-
-    if example_data:
-        logger.info(f"  Performing validation with example input (N={example_N})...")
-        val_harness = generate_harness_fn(
-            problem, implementation, N=example_N, num_iterations=1, matrix_data=example_data
-        )
-        val_source = os.path.join(work_dir, f"val_{problem.name}{ext}")
-        val_bin = os.path.join(work_dir, f"val_{problem.name}")
-        with open(val_source, "w", encoding="utf-8") as f:
-            f.write(val_harness)
-
-        val_comp = compile_source(val_source, val_bin, compiler, compile_flags, timeout=timeout)
-        if val_comp.success:
-            val_run = run_binary(val_bin, timeout=timeout)
-            if val_run.success:
-                _, val_actual = parse_harness_output(val_run.stdout)
-                val_passed = validate_output(val_actual, problem.example_output)
-                if val_passed:
-                    logger.info("  Validation PASSED.")
-                else:
-                    logger.warning(f"  Validation FAILED: got '{val_actual}', expected '{problem.example_output}'")
-            else:
-                logger.error(f"  Validation runtime error: {val_run.stderr[:200]}")
-        else:
-            logger.error(f"  Validation compile error: {val_comp.stderr[:200]}")
-    else:
-        logger.info("  No valid example input found. Falling back to non-zero result check.")
-        val_passed = len(actual_result) > 0 and actual_result != "0"
-
+    val_passed = validate_output(actual_result, problem.example_output)
     if not val_passed:
+        logger.warning(f"  Validation FAILED: got '{actual_result}', expected '{problem.example_output}'")
         result["Status"] = "Validation Error"
         return result
 
+    logger.info("  Validation PASSED.")
+
+    # 3. Lastly benchmark on the sample case (compute performance metrics from the run)
+    logger.info(f"  Benchmarking on the sample case: got {len(times)} timing samples")
     result["Status"] = "Success"
 
-    # Compute metrics
+    # Compute metrics based on sample case run times
     metrics = compute_metrics(times)
     result["Mean_Time"] = round(metrics["mean"], 9)
     result["Std_Dev"] = round(metrics["std_dev"], 9)
     result["Hardware_Utilization"] = estimate_hardware_utilization(
-        problem.name, matrix_size, metrics["mean"], paradigm=paradigm, hardware_spec=hardware_spec
+        problem.name, example_N, metrics["mean"], paradigm=paradigm, hardware_spec=hardware_spec
     )
 
     return result
@@ -840,6 +819,24 @@ def benchmark_with_retries(
     Run the benchmark with self-correction: if the first attempt fails,
     re-prompt the model up to max_retries times.
     """
+    # Check if sample case exists first
+    example_data, example_N = parse_matrix_from_string(problem.example_input)
+    if not example_data or not problem.example_output:
+        logger.warning(f"  No sample case available for problem '{problem.name}'. Skipping generation.")
+        return {
+            "Problem_Name": problem.name,
+            "Pass@1": 0,
+            "Cycles_to_Success": 0,
+            "Mean_Time": 0.0,
+            "Std_Dev": 0.0,
+            "Speedup_Ratio": "N/A",
+            "Hardware_Utilization": "N/A",
+            "LLM_Latency": 0.0,
+            "Input_Tokens": 0,
+            "Output_Tokens": 0,
+            "Status": "No Sample Case",
+        }
+
     for attempt in range(1, max_retries + 1):
         logger.info(f"  Attempt {attempt}/{max_retries}")
 

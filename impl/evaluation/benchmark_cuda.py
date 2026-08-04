@@ -81,17 +81,10 @@ def generate_cuda_harness(problem: ProblemInfo, implementation: str,
         problem, N
     )
 
-    if matrix_data:
-        matrix_init_code = f"    int data[] = {{{', '.join(map(str, matrix_data))}}};\n    for (size_t i = 0; i < N * N; i++) h_A[i] = data[i];"
-    else:
-        matrix_init_code = """    for (size_t i = 0; i < N; i++) {
-        for (size_t j = i + 1; j < N; j++) {
-            if (rand() % 10 == 0) {
-                h_A[i * N + j] = 1;
-                h_A[j * N + i] = 1;  // undirected
-            }
-        }
-    }"""
+    if not matrix_data:
+        raise ValueError(f"matrix_data must be provided for generating CUDA test harness for problem {problem.name}")
+
+    matrix_init_code = f"    int data[] = {{{', '.join(map(str, matrix_data))}}};\n    for (size_t i = 0; i < N * N; i++) h_A[i] = data[i];"
 
     harness = f"""\
 #include <cuda_runtime.h>

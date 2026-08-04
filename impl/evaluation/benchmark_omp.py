@@ -45,18 +45,10 @@ def generate_omp_harness(problem: ProblemInfo, implementation: str,
     # Determine the function call and result handling based on function signature
     call_code, result_decl, result_print = _generate_call_code(problem, N)
 
-    if matrix_data:
-        matrix_init_code = f"    int data[] = {{{', '.join(map(str, matrix_data))}}};\n    for (size_t i = 0; i < N * N; i++) A[i] = data[i];"
-    else:
-        matrix_init_code = """    // Seed-based sparse graph: ~10% edge density
-    for (size_t i = 0; i < N; i++) {
-        for (size_t j = i + 1; j < N; j++) {
-            if (rand() % 10 == 0) {
-                A[i * N + j] = 1;
-                A[j * N + i] = 1;  // undirected
-            }
-        }
-    }"""
+    if not matrix_data:
+        raise ValueError(f"matrix_data must be provided for generating OMP test harness for problem {problem.name}")
+
+    matrix_init_code = f"    int data[] = {{{', '.join(map(str, matrix_data))}}};\n    for (size_t i = 0; i < N * N; i++) A[i] = data[i];"
 
     harness = f"""\
 #include <iostream>
